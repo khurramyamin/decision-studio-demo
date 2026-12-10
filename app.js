@@ -662,11 +662,7 @@ function applyConfig() {
   if (S.prefs.cutoffPct == null) S.prefs.cutoffPct = clamp(Math.round(num(c.display.default_cutoff) * 200) / 2 || 2, 0.5, 20);
   E.keepOpen.checked = !!S.prefs.keepOpen;
 
-  const p = c.protocol || {};
-  const parts = [modelName(c), 'answer-probability readout', p.thinking ? 'thinking on' : 'thinking off'];
-  parts.push(`calibration: ${(c.calibration && c.calibration.method) || 'identity'}`);
-  parts.push(`rationale: ${rationaleModeLabel(c.rationale.mode)}`);
-  E.footerProtocol.textContent = parts.join(' · ');
+  E.footerProtocol.textContent = modelName(c);
 
   E.footerLocal.replaceChildren();
   if (DEMO_BUILD) {
