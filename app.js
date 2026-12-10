@@ -1,0 +1,2810 @@
+/* Decision Studio front end: a vanilla ES module with no build step and no external requests.
+ *
+ * Page flow (spec section 7): GET /api/config and /api/health on load; on submit, in open mode
+ * POST /api/candidates first, then POST /api/decide, then /api/rationale and /api/testing in parallel
+ * with the signed run_token. Each section fills its own reserved slot as its response arrives.
+ *
+ * Privacy: clinical data (case, question, options, results, rationale, suggestions, run tokens) lives
+ * only in this module's memory. localStorage holds UI preferences only (PREF_KEYS). Nothing is written
+ * to the console. All requests are same-origin JSON to /api/*. Text is rendered with textContent only.
+ *
+ * CSP (style-src 'self'): dynamic values are set through the CSSOM (el.style.*), never style="".
+ *
+ * Static demo build: DEMO_BUILD (below) is switched on by the demo build, which loads demo-mock.js first; the six
+ * API calls are then answered in the browser by that simulated backend and nothing is fetched. Off (the studio's
+ * own page), every call goes to the studio server.
+ */
+
+// ===========================================================================
+// Pure helpers (exported; importable without a DOM, e.g. by node in tests)
+// ===========================================================================
+
+/** Display formatting rule (mirrors the server's display rule exactly).
+ *  p >= 0.10: integer, half up (">99%" if it rounds to 100 while p < 1); 0.001 <= p < 0.10: one
+ *  decimal, half up; p < 0.001: "<0.1%"; p == 1: "100%". Values are cut to 12 significant digits
+ *  before rounding so binary noise does not decide a tie (0.995 -> 99.5 -> ">99%"). */
+function halfUp12(v) { return Math.round(Number(v.toPrecision(12))); }
+
+export function fmtPct(p) {
+  const x = Number(p);
+  if (!Number.isFinite(x)) return '—';
+  if (x >= 1) return '100%';
+  if (x >= 0.1) {
+    const n = halfUp12(x * 100);
+    return n >= 100 ? '>99%' : `${n}%`;
+  }
+  if (x >= 0.001) {
+    const t = halfUp12(x * 1000);
+    return `${Math.floor(t / 10)}.${t % 10}%`;
+  }
+  return '<0.1%';
+}
+
+/** Confidence display rule (mirrors the server's confidence display exactly): one decimal, half up
+ *  ("62.5%"); exactly 0 / 1 -> "0%" / "100%"; a value that would round to 0.0 / 100.0 without being
+ *  exactly 0 / 1 -> "<0.1%" / ">99.9%". */
+export function fmtConf(c) {
+  const x = Number(c);
+  if (!Number.isFinite(x)) return '—';
+  if (x >= 1) return '100%';
+  if (x <= 0) return '0%';
+  const t = halfUp12(x * 1000);
+  if (t >= 1000) return '>99.9%';
+  if (t <= 0) return '<0.1%';
+  return `${Math.floor(t / 10)}.${t % 10}%`;
+}
+
+/** Value band of a testing suggestion: a visible word plus a 3-dot level (●●● / ●●○ / ●○○), so the band
+ *  never rests on colour alone. Unknown or missing -> "Not rated" with no filled dot. */
+export const BANDS = Object.freeze({
+  high: Object.freeze({ key: 'high', label: 'High', dots: 3 }),
+  medium: Object.freeze({ key: 'medium', label: 'Medium', dots: 2 }),
+  low: Object.freeze({ key: 'low', label: 'Low', dots: 1 }),
+});
+const NO_BAND = Object.freeze({ key: 'none', label: 'Not rated', dots: 0 });
+export function bandView(band) {
+  return Object.prototype.hasOwnProperty.call(BANDS, band) ? BANDS[band] : NO_BAND;
+}
+
+/** "●●○" for a band (text form of the dot level, used in copied results). */
+export function bandDots(band) {
+  const n = bandView(band).dots;
+  return '●'.repeat(n) + '○'.repeat(3 - n);
+}
+
+/** "72%" -> "72 percent", ">99%" -> "more than 99 percent", "<0.1%" -> "less than 0.1 percent". */
+export function pctSpeech(display) {
+  const s = String(display || '');
+  const n = s.replace(/[<>%\s]/g, '');
+  if (s.startsWith('>')) return `more than ${n} percent`;
+  if (s.startsWith('<')) return `less than ${n} percent`;
+  return `${n} percent`;
+}
+
+/** Loose text key used to recognise Yes/No options. */
+export function normText(s) {
+  return String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+export function isYesNo(texts) {
+  if (!Array.isArray(texts) || texts.length !== 2) return false;
+  const k = texts.map(normText).sort();
+  return k[0] === 'no' && k[1] === 'yes';
+}
+
+/** Margin between two unrounded probabilities, in percentage points. */
+export function marginPoints(diff) {
+  const d = Math.max(0, Number(diff) || 0) * 100;
+  if (d < 1) return 'less than 1 point';
+  const n = halfUp12(d);
+  return n === 1 ? '1 point' : `${n} points`;
+}
+
+/** Mirrors the server's option normalization: NFKC, casefold, punctuation to spaces, whitespace
+ *  collapsed, a leading a/an/the dropped. The server uses it to detect duplicate options. */
+export function normalizeOption(s) {
+  const t = String(s || '').normalize('NFKC').toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]|_/gu, ' ').replace(/\s+/g, ' ').trim();
+  return t.replace(/^(?:a|an|the)\s+/, '');
+}
+
+/** Strips "A." / "1)" / "-" style markers from a pasted option line. */
+export function stripListMarker(line) {
+  return String(line || '').replace(/^\s*(?:[A-Za-z][.)]|\d{1,2}[.)]|[-*•–])\s+/, '').trim();
+}
+
+/** Length in code points (matches Python's len()). */
+export function cpLen(s) {
+  let n = 0;
+  for (const _ of String(s || '')) n += 1;
+  return n;
+}
+
+/** True when the displayed percentages do not add up to exactly 100. */
+export function needsRoundingNote(displays) {
+  let sum = 0;
+  for (const d of displays) {
+    const s = String(d);
+    if (/[<>]/.test(s)) return true;
+    const v = parseFloat(s);
+    if (!Number.isFinite(v)) return true;
+    sum += v;
+  }
+  return Math.abs(sum - 100) > 1e-6;
+}
+
+/** Same-origin endpoints used by the page (spec section 6). */
+export const API = Object.freeze({
+  config: 'api/config',
+  health: 'api/health',
+  candidates: 'api/candidates',
+  decide: 'api/decide',
+  rationale: 'api/rationale',
+  testing: 'api/testing',
+});
+
+/** Build-time flag: true only in the static demo build (its build script switches this one line on and loads
+ *  demo-mock.js before this module). The studio's own page leaves it false: nothing below changes for it. */
+const DEMO_BUILD = true;
+
+// ===========================================================================
+// Constants
+// ===========================================================================
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const MAX_RATIONALE_ATTEMPT = 5; // the server accepts attempt 0..5
+const THEMES = ['system', 'light', 'dark'];
+const PREF_KEYS = Object.freeze({
+  theme: 'ds.theme',
+  sort: 'ds.sort',
+  openRule: 'ds.openRule',
+  topK: 'ds.topK',
+  cutoff: 'ds.cutoff',
+  keepOpen: 'ds.keepOpen',
+});
+
+const DEFAULT_CONFIG = {
+  backend: 'live',
+  model: { name: 'Proprietary Decision Model', version: 'v1', label: 'Proprietary Decision Model v1' },
+  protocol: { readout: 'answer_probability', thinking: false, candidate_prompt_version: null, rationale_prompt_version: null },
+  rationale: { mode: 'separate', max_tokens: 200, include_numbers: false, numbers_policy: 'strip_sentence' },
+  voi: {
+    enabled: true, available: false, entry_point: null, reason: null, trigger: 'always', gate_top_prob: 0.8,
+    allow_override: true, max_suggestions: 3, timeout_s: 45, max_model_calls: 40,
+    value_bands: {
+      high: { p_top_changes: 0.25, uncertainty_reduction: 0.3 },
+      medium: { p_top_changes: 0.1, uncertainty_reduction: 0.1 },
+    },
+  },
+  display: {
+    model_name: 'Proprietary Decision Model', model_version: 'v1',
+    open_rule: 'cutoff', default_cutoff: 0.02, default_top_k: 5,
+    mass_warn: 0.9, timezone_label: 'EST', utc_offset_minutes: -300,
+  },
+  calibration: { method: 'identity' },
+  confidence: { method: 'chance_top' },
+  limits: {
+    min_case_chars: 20, max_case_chars: 20000, max_question_chars: 1000, max_option_chars: 200, max_options: 26,
+    min_candidates: 3, max_candidates: 25, default_candidates: 8,
+  },
+  mock: null,
+};
+
+// Fixed messages (client fallbacks; the server sends the same fixed templates, never clinical text).
+const FIXED = {
+  bad_json: 'The request body is not valid JSON.',
+  bad_token: "This result can't be verified. Re-run the estimate.",
+  bad_origin: 'Requests must come from the Decision Studio page.',
+  run_mismatch: 'The inputs changed since this result. Re-run the estimate.',
+  run_expired: 'This result is from an earlier server session. Re-run the estimate.',
+  too_large: 'The request is larger than 64 KB.',
+  unsupported_media_type: 'Send application/json.',
+  invalid_input: 'Some fields need attention.',
+  case_too_long: "Too long for the model's context. Shorten the case.",
+  unsupported_input: "The text contains reserved model control tokens or formatting the prompt can't carry; remove them.",
+  too_few_candidates: 'The model proposed fewer than two distinct answers. Rephrase the question or use Given options.',
+  upstream_unreachable: "Can't reach the model server.",
+  model_not_served: 'The model server is up but does not list the configured model.',
+  upstream_error: 'The model server returned an error.',
+  candidates_unparsable: "The model's candidate list couldn't be read. Try again or switch to Given options.",
+  timeout: "The model server didn't answer in time.",
+  internal: 'Something went wrong.',
+  studio_unreachable: "Can't reach Decision Studio's own server. Is it still running?",
+};
+
+const CAUSE = {
+  upstream_unreachable: 'Decision Studio is running, but the model server does not answer. Start the model server, then retry.',
+  model_not_served: 'The model server does not list the model name in the studio configuration. Check how the model server was started.',
+  upstream_error: 'The request reached the model server but failed there. The model server log has the details.',
+  timeout: 'The model may be busy, or the case very long. Retry, or shorten the case.',
+  candidates_unparsable: 'Retry, rephrase the question, or enter the options yourself.',
+  too_few_candidates: 'Rephrase the question, or enter the options yourself.',
+  internal: 'Decision Studio hit an unexpected error. Its log has the request id and error class, never the case text.',
+  studio_unreachable: 'Check the terminal where Decision Studio was started.',
+  too_large: 'Shorten the case or the options.',
+  bad_origin: 'Reload the page from the address Decision Studio printed when it started.',
+  unsupported_media_type: 'Reload the page and try again.',
+  bad_json: 'Reload the page and try again.',
+};
+
+const RETRYABLE = new Set([
+  'upstream_unreachable', 'model_not_served', 'upstream_error', 'timeout', 'candidates_unparsable',
+  'internal', 'studio_unreachable',
+]);
+const FIELD_CODES = new Set(['invalid_input', 'case_too_long', 'unsupported_input']);
+const TOKEN_CODES = new Set(['run_mismatch', 'run_expired', 'bad_token']);
+
+// Confidence line under the bars (chance-corrected; the server computes it on the final values).
+const CONF_TIP = {
+  chance_top: 'Chance-corrected: 0% = no better than spreading evenly over the options, 100% = all probability on one answer.',
+  entropy: 'Entropy-based (1 − H / ln K): 0% = probability spread evenly over the options, 100% = all probability on one answer.',
+};
+const CONF_TIP_TAIL = 'Describes how the model spreads its probability, not how accurate it is.';
+const CONF_METHOD = { chance_top: 'chance-corrected top probability', entropy: 'normalized entropy' };
+// The method in a word, on the line itself: screen readers hear it on screen and paper prints it (no tooltip there).
+const CONF_QUAL = { chance_top: 'chance-corrected', entropy: 'entropy-based' };
+
+const RAT_CODE_TEXT = {
+  timeout: 'timeout',
+  upstream_unreachable: 'server unreachable',
+  upstream_error: 'server error',
+  model_not_served: 'model not served',
+  context_too_long: 'case too long for a rationale',
+};
+
+const VOI_NAMES = ['studio_suggestions', 'suggest_tests', 'recommend_tests', 'rank_tests', 'suggest',
+  'value_of_information', 'voi_suggestions'];
+const VOI_REASON = {
+  not_installed: 'The value-of-information system is not installed in this build.',
+  no_entry_point: 'The value-of-information system has no recognised entry point.',
+  incompatible: "The value-of-information system needs inputs Decision Studio can't provide.",
+  disabled: 'VOI is turned off (voi.enabled: false).',
+};
+
+// Fictional, hand-written demo cases (offered in every mode; each is labelled by its scenario). No real patient or
+// benchmark text. Exported for the tests (every sample's simulated top answer is a named option).
+export const SAMPLES = [
+  {
+    label: 'Fever & cough',
+    mode: 'given',
+    case: 'Fictional demo patient, written for this prototype: a 58-year-old with two days of productive cough, fever to 38.9 C and right-sided pleuritic chest pain. Heart rate 108, respiratory rate 24, SpO2 91% on room air. Crackles at the right base. White cell count 15.2 x10^9/L. No chest imaging yet.',
+    question: 'What is the most likely diagnosis?',
+    options: ['Community-acquired pneumonia', 'Pulmonary embolism', 'Acute bronchitis', 'Heart failure'],
+  },
+  {
+    label: 'Chest pain · differential',
+    mode: 'given',
+    case: 'A 58-year-old man has had 90 minutes of heavy central chest pressure spreading to the jaw, with sweating and nausea. He smokes and takes medication for hypertension. Pulse 102, blood pressure 148/90, SpO2 97% on room air. The ECG shows ST elevation in leads II, III and aVF with reciprocal ST depression in aVL. The first troponin is pending.',
+    question: 'What is the most likely diagnosis?',
+    options: ['Inferior ST-elevation myocardial infarction', 'Acute aortic dissection', 'Acute pericarditis', 'Pulmonary embolism'],
+  },
+  {
+    label: '30-day readmission · yes/no',
+    mode: 'given',
+    case: 'Fictional demo patient: a 79-year-old woman is ready for discharge after five days in hospital for worsening heart failure, her third admission this year. She lives alone, takes eleven daily medicines and has moderate chronic kidney disease. Her weight is back to her usual dry weight. No follow-up appointment has been booked yet.',
+    question: 'Will she be readmitted to hospital within 30 days of discharge?',
+    options: ['Yes', 'No'],
+  },
+  {
+    label: 'Urinary infection · yes/no',
+    mode: 'given',
+    case: 'A 34-year-old woman reports three days of burning on urination and urinary frequency. No fever, flank pain or vaginal discharge. She is not pregnant and has had no urinary infections in the past year. Temperature 36.9 °C. Urine dipstick: leukocyte esterase positive, nitrite positive.',
+    question: 'Is a short course of empirical antibiotics appropriate now, before culture results?',
+    options: ['Yes', 'No'],
+  },
+  {
+    label: 'Sore throat · open differential',
+    mode: 'open',
+    case: 'A 7-year-old boy has a two-day history of fever, sore throat and painful swallowing, without cough or runny nose. Temperature 38.7 °C. The tonsils are swollen with white exudate, and the anterior cervical lymph nodes are enlarged and tender. No rash.',
+    question: 'What is the most likely diagnosis?',
+    n: 5,
+  },
+];
+
+// ===========================================================================
+// State
+// ===========================================================================
+const S = {
+  cfg: clone(DEFAULT_CONFIG),
+  configLoaded: false,
+  health: null,
+  lastHealthAt: 0,
+  mode: 'given',
+  options: ['', ''],
+  n: 8,
+  nTouched: false,
+  submitted: false,
+  clientErrors: new Map(),
+  serverErrors: new Map(),
+  run: null,
+  seq: 0,
+  running: false,
+  metaTimer: null,
+  prefs: { theme: 'system', sort: 'prob', openRule: null, topK: null, cutoffPct: null, keepOpen: false },
+  showHidden: false,
+  showRaw: false,
+  view: null,
+  undo: null,
+  toastTimer: null,
+  sampleIdx: 0,
+  sampleLoaded: null,
+  samplesKey: '',
+  tipSeq: 0,
+  isMac: false,
+  sheetReturn: null,
+  toastExpire: null,
+};
+
+let E = {}; // element references, filled at boot
+
+// ===========================================================================
+// Small utilities
+// ===========================================================================
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+function merge(base, extra) {
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return base;
+  const out = { ...base };
+  for (const [k, v] of Object.entries(extra)) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && base[k] && typeof base[k] === 'object') out[k] = merge(base[k], v);
+    else out[k] = v;
+  }
+  return out;
+}
+
+function num(x) { const v = Number(x); return Number.isFinite(v) ? v : 0; }
+function fixed(x, d) { const v = Number(x); return x != null && Number.isFinite(v) ? v.toFixed(d) : '—'; }
+function fmtInt(n) { const v = Number(n); return Number.isFinite(v) ? Math.round(v).toLocaleString('en-US') : '—'; }
+function plural(n, one, many) { return n === 1 ? one : many; }
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+function reducedMotion() {
+  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+}
+
+/** DOM builder. Never sets style attributes (CSP) and never parses HTML. */
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === 'style') throw new Error('style attributes are not allowed');
+      if (k === 'class') el.className = v;
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+      else if (v === true) el.setAttribute(k, '');
+      else el.setAttribute(k, String(v));
+    }
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false || c === '') continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+let SVG_NS = null;
+function icon(name, extra = '') {
+  if (!SVG_NS) SVG_NS = document.getElementById('sprite').namespaceURI;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', `icon ${extra}`.trim());
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
+function button(label, cls, onClick, attrs = {}) {
+  return h('button', { type: 'button', class: cls, onclick: onClick, ...attrs }, label);
+}
+
+function prefGet(name) {
+  if (!(name in PREF_KEYS)) return null;
+  try { return window.localStorage.getItem(PREF_KEYS[name]); } catch { return null; }
+}
+function prefSet(name, value) {
+  if (!(name in PREF_KEYS)) return;
+  try { window.localStorage.setItem(PREF_KEYS[name], String(value)); } catch { /* storage unavailable */ }
+}
+
+function clock(wallMs) {
+  const d = S.cfg.display;
+  const off = Number.isFinite(Number(d.utc_offset_minutes)) ? Number(d.utc_offset_minutes) : 0;
+  const t = new Date(wallMs + off * 60000);
+  const hh = String(t.getUTCHours()).padStart(2, '0');
+  const mm = String(t.getUTCMinutes()).padStart(2, '0');
+  return `${hh}:${mm}${d.timezone_label ? ` ${d.timezone_label}` : ''}`;
+}
+
+function secs(ms) { return `${(Math.max(0, ms) / 1000).toFixed(1)} s`; }
+
+/** Whether a result is mock data. A run's own /api/decide response (`backend`) wins over the page's cached
+ *  config, which can be stale (the server restarted in another mode, or /api/config failed at boot). */
+function isMockRun(run) {
+  if (run && run.decide && typeof run.decide.backend === 'string') return run.decide.backend === 'mock';
+  return S.cfg.backend === 'mock';
+}
+
+/** The model as the page names it: the configured display name and version (display.model_name /
+ *  display.model_version via /api/config). The page never learns anything else about the model. */
+function modelName(c = S.cfg) {
+  const m = (c && c.model) || {};
+  const d = (c && c.display) || {};
+  const name = m.name || d.model_name || 'Proprietary Decision Model';
+  const version = m.version || d.model_version || '';
+  return version ? `${name} ${version}` : name;
+}
+
+function modelLabel(run = S.run) {
+  if (isMockRun(run)) return 'mock backend';
+  return modelName();
+}
+
+function rationaleModeLabel(mode) {
+  if (mode === 'same_prompt') return 'same prompt';
+  if (mode === 'off') return 'off';
+  return 'separate prompt';
+}
+
+function announce(msg) {
+  if (!E.live) return;
+  const p = h('p', null, msg);
+  E.live.append(p);
+  setTimeout(() => p.remove(), 7000);
+}
+
+// ===========================================================================
+// API client
+// ===========================================================================
+class ApiError extends Error {
+  constructor(status, info) {
+    super((info && info.code) || 'error');
+    this.name = 'ApiError';
+    this.status = status;
+    this.info = info || {};
+    this.code = this.info.code || codeForStatus(status);
+  }
+}
+
+function codeForStatus(status) {
+  if (status === 413) return 'too_large';
+  if (status === 415) return 'unsupported_media_type';
+  if (status === 403) return 'bad_origin';
+  if (status === 504) return 'timeout';
+  if (status === 502) return 'upstream_error';
+  return 'internal';
+}
+
+async function api(path, body, signal) {
+  if (DEMO_BUILD) return demoApi(path, body, signal);
+  const init = {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+    credentials: 'same-origin',
+    redirect: 'error',
+    signal,
+  };
+  if (body !== undefined) {
+    init.headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  let res;
+  try {
+    res = await fetch(path, init);
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    throw new ApiError(0, { code: 'studio_unreachable' });
+  }
+  let data = null;
+  try { data = await res.json(); } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    data = null;
+  }
+  if (!res.ok) {
+    const info = data && typeof data.error === 'object' && data.error ? data.error : null;
+    throw new ApiError(res.status, info);
+  }
+  return data || {};
+}
+
+/** Demo build only: the simulated backend (demo-mock.js, running in this page) answers instead of the network,
+ *  with the server's contract: JSON body in; {status, data} out, data.error on failure; an aborted signal rejects
+ *  with an AbortError. Nothing leaves the page. */
+async function demoApi(path, body, signal) {
+  const demo = globalThis.DecisionStudioDemo;
+  if (!demo || typeof demo.request !== 'function') throw new ApiError(0, { code: 'studio_unreachable' });
+  let res;
+  try {
+    res = await demo.request(path, body === undefined ? undefined : JSON.parse(JSON.stringify(body)), signal);
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    throw new ApiError(0, { code: 'studio_unreachable' });
+  }
+  const status = Number(res && res.status) || 500;
+  const data = res && res.data && typeof res.data === 'object' ? res.data : null;
+  if (status < 200 || status > 299) {
+    const info = data && typeof data.error === 'object' && data.error ? data.error : null;
+    throw new ApiError(status, info);
+  }
+  return data || {};
+}
+
+function isCurrent(run) { return !!run && S.run === run; }
+
+async function runFetch(run, path, body) {
+  const ctrl = new AbortController();
+  run.ctrls.add(ctrl);
+  scheduleRunningUpdate();
+  try {
+    const data = await api(path, body, ctrl.signal);
+    if (!isCurrent(run) || ctrl.signal.aborted) {
+      const err = new Error('stale');
+      err.name = isCurrent(run) ? 'AbortError' : 'StaleRun';
+      throw err;
+    }
+    return data;
+  } finally {
+    run.ctrls.delete(ctrl);
+    scheduleRunningUpdate();
+  }
+}
+
+// ===========================================================================
+// Boot
+// ===========================================================================
+function boot() {
+  const $ = (id) => document.getElementById(id);
+  E = {
+    header: $('site-header'), modelPill: $('model-pill'),
+    status: $('status'), statusText: $('status-text'), statusShort: $('status-short'),
+    modelBtn: $('model-btn'), pop: $('model-popover'), popClose: $('model-close'), provList: $('prov-list'),
+    keepOpen: $('keep-open'), themeBtn: $('theme-btn'), themeIcon: $('theme-icon'), helpBtn: $('help-btn'),
+    skip: $('skip-link'),
+    form: $('case-form'), case: $('case'), caseCounter: $('case-counter'), caseError: $('case-error'),
+    sampleChip: $('sample-chip'), samples: $('samples'), samplesCallout: $('samples-callout'), samplePicks: $('sample-picks'),
+    summaryPicks: $('summary-picks'),
+    question: $('question'), questionCounter: $('question-counter'), questionError: $('question-error'),
+    modeRadios: [...document.querySelectorAll('input[name="mode"]')],
+    givenPanel: $('given-panel'), openPanel: $('open-panel'),
+    presetYesNo: $('preset-yesno'), clearOptions: $('clear-options'),
+    replaceConfirm: $('replace-confirm'), replaceText: $('replace-text'), replaceYes: $('replace-yes'), replaceNo: $('replace-no'),
+    optionRows: $('option-rows'), addOption: $('add-option'), optionsCount: $('options-count'), optionsError: $('options-error'),
+    nStepper: $('n-stepper'), nInput: $('n-candidates'), nDec: $('n-dec'), nInc: $('n-inc'), nError: $('n-error'),
+    sampleBtn: $('sample-btn'), clearBtn: $('clear-btn'),
+    submitBtn: $('submit-btn'), submitSpinner: $('submit-spinner'), submitLabel: $('submit-label'), submitKbd: $('submit-kbd'),
+    summary: $('summary'), summaryCase: $('summary-case'), summaryQuestion: $('summary-question'), summaryMeta: $('summary-meta'),
+    summaryEdit: $('summary-edit'), summaryRerun: $('summary-rerun'),
+    results: $('results'), stale: $('stale'), staleRerun: $('stale-rerun'),
+    runMeta: $('run-meta'), copyBtn: $('copy-btn'), banner: $('prob-error'), probs: $('probs'),
+    ratSection: $('rationale'), ratMeta: $('rationale-meta'), ratBody: $('rationale-body'),
+    testsSection: $('tests'), testsMeta: $('tests-meta'), testsBody: $('tests-body'),
+    live: $('live'), footerProtocol: $('footer-protocol'), footerLocal: $('footer-local'),
+    sheet: $('shortcuts'), sheetClose: $('shortcuts-close'), toasts: $('toasts'),
+  };
+
+  try {
+    const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || '';
+    S.isMac = /mac|iphone|ipad|ipod/i.test(plat);
+  } catch { S.isMac = false; }
+
+  loadPrefs();
+  applyTheme(S.prefs.theme);
+  applyKbdHints();
+  bindHeader();
+  bindForm();
+  bindResults();
+  bindGlobal();
+
+  renderOptionRows();
+  setN(S.n, { silent: true });
+  updateCounters();
+  autogrowAll();
+  applyConfig();
+  renderSamples();
+  renderStatus();
+
+  loadConfig().finally(() => checkHealth(true));
+  setInterval(() => { if (document.visibilityState === 'visible') checkHealth(); }, 30000);
+  window.addEventListener('focus', () => checkHealth());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkHealth(); });
+}
+
+function loadPrefs() {
+  const t = prefGet('theme');
+  if (THEMES.includes(t)) S.prefs.theme = t;
+  const s = prefGet('sort');
+  if (s === 'prob' || s === 'input') S.prefs.sort = s;
+  const r = prefGet('openRule');
+  if (r === 'top_k' || r === 'cutoff') S.prefs.openRule = r;
+  const k = parseInt(prefGet('topK'), 10);
+  if (k >= 1 && k <= 25) S.prefs.topK = k;
+  const c = parseFloat(prefGet('cutoff'));
+  if (c >= 0.5 && c <= 20) S.prefs.cutoffPct = Math.round(c * 2) / 2;
+  S.prefs.keepOpen = prefGet('keepOpen') === '1';
+}
+
+function applyKbdHints() {
+  E.submitKbd.textContent = S.isMac ? '⌘↵' : 'Ctrl ↵';
+  for (const k of document.querySelectorAll('.mod-key')) k.textContent = S.isMac ? '⌘' : 'Ctrl';
+  for (const k of document.querySelectorAll('.alt-key')) k.textContent = S.isMac ? '⌥' : 'Alt';
+}
+
+// ===========================================================================
+// Config and health
+// ===========================================================================
+async function loadConfig() {
+  try {
+    const data = await api(API.config);
+    S.cfg = merge(clone(DEFAULT_CONFIG), data);
+    S.configLoaded = true;
+  } catch {
+    // Keep defaults; the status indicator reports the problem.
+  }
+  applyConfig();
+  if (!E.pop.hidden) renderProv();
+}
+
+function applyConfig() {
+  const c = S.cfg;
+  const L = c.limits;
+  E.modelPill.textContent = modelName(c);
+  E.modelPill.title = `Model: ${E.modelPill.textContent}`;
+  renderSamplePicks();
+
+  E.nInput.min = String(L.min_candidates);
+  E.nInput.max = String(L.max_candidates);
+  if (!S.nTouched) setN(clamp(Number(L.default_candidates) || 8, L.min_candidates, L.max_candidates), { silent: true });
+  else setN(S.n, { silent: true });
+
+  if (S.prefs.openRule == null) S.prefs.openRule = c.display.open_rule === 'top_k' ? 'top_k' : 'cutoff';
+  if (S.prefs.topK == null) S.prefs.topK = clamp(Number(c.display.default_top_k) || 5, 1, 25);
+  if (S.prefs.cutoffPct == null) S.prefs.cutoffPct = clamp(Math.round(num(c.display.default_cutoff) * 200) / 2 || 2, 0.5, 20);
+  E.keepOpen.checked = !!S.prefs.keepOpen;
+
+  const p = c.protocol || {};
+  const parts = [modelName(c), 'answer-probability readout', p.thinking ? 'thinking on' : 'thinking off'];
+  parts.push(`calibration: ${(c.calibration && c.calibration.method) || 'identity'}`);
+  parts.push(`rationale: ${rationaleModeLabel(c.rationale.mode)}`);
+  E.footerProtocol.textContent = parts.join(' · ');
+
+  E.footerLocal.replaceChildren();
+  if (DEMO_BUILD) {
+    E.footerLocal.textContent = 'Demo build: runs entirely in your browser with a simulated model. Nothing you enter is sent anywhere.';
+  } else {
+    // (live server only: not part of the demo build)
+  }
+
+  updateCounters();
+  renderRationaleMetaIdle();
+}
+
+async function checkHealth(force = false) {
+  const now = Date.now();
+  if (!force && now - S.lastHealthAt < 3000) return;
+  S.lastHealthAt = now;
+  try {
+    S.health = await api(API.health);
+  } catch {
+    S.health = { status: 'studio_unreachable' };
+  }
+  // The server may have been restarted with another backend (or /api/config failed at boot): 'mock' only comes
+  // from the mock backend and 'ok' / 'model_missing' only from the live model server ('down' can be either).
+  const st = S.health && S.health.status;
+  const serverMock = st === 'mock' ? true : (st === 'ok' || st === 'model_missing') ? false : null;
+  if (!S.configLoaded || (serverMock !== null && serverMock !== (S.cfg.backend === 'mock'))) await loadConfig();
+  renderStatus();
+  if (!E.pop.hidden) renderProv();
+}
+
+/** Re-read /api/config when a response names a different backend than the cached config. */
+function syncBackend(backend) {
+  if (typeof backend === 'string' && backend !== S.cfg.backend) loadConfig().then(() => { renderResults(); });
+}
+
+function renderStatus() {
+  const hl = S.health;
+  let state = 'checking';
+  let text = 'Checking…';
+  let title = 'Checking the model server…';
+  if (hl) {
+    const st = hl.status;
+    if (st === 'mock') {
+      // the page's one "Demo" badge (no separate MOCK pill next to the model name)
+      state = 'mock'; text = 'Demo';
+      title = DEMO_BUILD ? 'Demo mode: a simulated model runs in your browser; numbers are not from a model.'
+        : 'Demo mode (mock backend): numbers are not from a model.';
+    } else if (st === 'ok') {
+      state = 'ok'; text = 'Connected';
+      const bits = [`${modelName()} is ready`];
+      if (Number.isFinite(hl.latency_ms)) bits.push(`${fmtInt(hl.latency_ms)} ms`);
+      title = bits.join(' · ');
+    } else if (st === 'model_missing') {
+      state = 'missing'; text = 'Model not served';
+      title = 'The model server is up but does not list the configured model.';
+    } else if (st === 'studio_unreachable') {
+      state = 'down'; text = 'Server unreachable'; title = "Decision Studio's own server isn't responding.";
+    } else {
+      state = 'down'; text = 'Server unreachable'; title = "Can't reach the model server.";
+    }
+  }
+  E.status.dataset.state = state;
+  E.statusText.textContent = text;
+  // Shown only on narrow screens, where the full text is visually hidden (aria-hidden: the full text is read).
+  if (E.statusShort) E.statusShort.textContent = state === 'down' ? 'Offline' : state === 'missing' ? 'No model' : '';
+  E.status.title = title;
+}
+
+// ===========================================================================
+// Header: model popover, theme, shortcuts
+// ===========================================================================
+function bindHeader() {
+  window.addEventListener('scroll', () => {
+    E.header.classList.toggle('is-scrolled', window.scrollY > 8);
+  }, { passive: true });
+
+  E.modelBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (E.pop.hidden) openPopover(); else closePopover(true);
+  });
+  E.popClose.addEventListener('click', () => closePopover(true));
+  E.pop.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const f = [...E.pop.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled);
+    if (!f.length) return;
+    const first = f[0];
+    const last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!E.pop.hidden && !E.pop.contains(e.target) && !E.modelBtn.contains(e.target)) closePopover(false);
+    if (!e.target.closest || !e.target.closest('.tip')) closeTips();
+  });
+  E.keepOpen.addEventListener('change', () => {
+    S.prefs.keepOpen = E.keepOpen.checked;
+    prefSet('keepOpen', S.prefs.keepOpen ? '1' : '0');
+    if (S.prefs.keepOpen && E.form.hidden) expandForm();
+  });
+
+  E.themeBtn.addEventListener('click', () => {
+    const next = THEMES[(THEMES.indexOf(S.prefs.theme) + 1) % THEMES.length];
+    S.prefs.theme = next;
+    prefSet('theme', next);
+    applyTheme(next);
+  });
+
+  E.helpBtn.addEventListener('click', openSheet);
+  E.sheetClose.addEventListener('click', () => E.sheet.close());
+  E.sheet.addEventListener('click', (e) => {
+    if (e.target !== E.sheet) return;
+    const r = E.sheet.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) E.sheet.close();
+  });
+  E.sheet.addEventListener('close', () => {
+    if (S.sheetReturn && document.contains(S.sheetReturn)) S.sheetReturn.focus();
+    S.sheetReturn = null;
+  });
+}
+
+function openSheet() {
+  if (E.sheet.open) return;
+  S.sheetReturn = document.activeElement instanceof HTMLElement ? document.activeElement : E.helpBtn;
+  try { E.sheet.showModal(); } catch { E.sheet.setAttribute('open', ''); }
+  E.sheetClose.focus();
+}
+
+function applyTheme(t) {
+  const root = document.documentElement;
+  if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t);
+  else root.removeAttribute('data-theme');
+  const next = THEMES[(THEMES.indexOf(t) + 1) % THEMES.length];
+  E.themeIcon.setAttribute('href', t === 'light' ? '#i-sun' : t === 'dark' ? '#i-moon' : '#i-auto');
+  E.themeBtn.setAttribute('aria-label', `Theme: ${t}. Switch to ${next}.`);
+  E.themeBtn.title = `Theme: ${t} (click for ${next})`;
+}
+
+function openPopover() {
+  renderProv();
+  E.pop.hidden = false;
+  E.modelBtn.setAttribute('aria-expanded', 'true');
+  E.popClose.focus();
+  loadConfig(); // re-discovers VOI availability on the server
+}
+
+function closePopover(restoreFocus) {
+  if (E.pop.hidden) return;
+  E.pop.hidden = true;
+  E.modelBtn.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) E.modelBtn.focus();
+}
+
+function renderProv() {
+  const c = S.cfg;
+  const p = c.protocol || {};
+  const dl = E.provList;
+  dl.replaceChildren();
+  const add = (k, v, mono = false, wide = false) => {
+    const cls = [mono ? 'mono' : '', wide ? 'prov-wide' : ''].filter(Boolean).join(' ') || null;
+    dl.append(h('dt', { class: wide ? 'prov-wide' : null }, k), h('dd', { class: cls }, v == null || v === '' ? '—' : String(v)));
+  };
+  add('Model', modelName(c), false, true);   // its own full-width row: the name is never broken across lines
+  add('Backend', c.backend !== 'mock' ? 'live model server'
+    : DEMO_BUILD ? 'demo: simulated in your browser (numbers are not from a model)' : 'mock (numbers are not from a model)');
+  add('Readout', `answer probability · ${p.thinking ? 'thinking on' : 'thinking off'}`);
+  add('Candidates', p.candidate_prompt_version, true);
+  const r = c.rationale || {};
+  add('Rationale', `${rationaleModeLabel(r.mode)} · ${r.max_tokens ?? 200} tokens max · numbers ${r.include_numbers ? 'allowed' : 'not allowed'}${p.rationale_prompt_version ? ` · ${p.rationale_prompt_version}` : ''}`);
+  add('Calibration', (c.calibration && c.calibration.method) || 'identity');
+  const cm = (c.confidence && c.confidence.method) || 'chance_top';
+  add('Confidence', `${CONF_METHOD[cm] || cm} (${cm})`);
+  const v = c.voi || {};
+  let voi;
+  if (v.enabled === false) voi = 'off (voi.enabled: false)';
+  else if (v.available) voi = `available${v.entry_point ? ` · ${v.entry_point}` : ''} · ${v.trigger === 'gate' ? `below ${fmtPct(v.gate_top_prob ?? 0.8)} only` : 'runs for every result'}`;
+  else voi = `not available${v.reason ? ` (${v.reason})` : v.error_class ? ` (${v.error_class})` : ''}`;
+  add('VOI', voi);
+  if (c.version) add('Studio', c.version, true);
+}
+
+// ===========================================================================
+// Tooltips (open on hover, focus and tap)
+// ===========================================================================
+function tip(text, label = 'About this') {
+  S.tipSeq += 1;
+  const id = `tip-${S.tipSeq}`;
+  const bubble = h('span', { class: 'tip-bubble', role: 'tooltip', id }, text);
+  const btn = h('button', { type: 'button', class: 'tip-btn', 'aria-label': label, 'aria-describedby': id }, icon('info'));
+  const wrap = h('span', { class: 'tip' }, btn, bubble);
+  const place = () => positionTip(wrap, bubble);
+  wrap.addEventListener('mouseenter', place);
+  btn.addEventListener('focus', () => { wrap.classList.remove('is-dismissed'); place(); });
+  btn.addEventListener('blur', () => wrap.classList.remove('is-open', 'is-dismissed'));
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = !wrap.classList.contains('is-open');
+    closeTips();
+    if (open) { wrap.classList.add('is-open'); wrap.classList.remove('is-dismissed'); place(); }
+  });
+  return wrap;
+}
+
+function positionTip(wrap, bubble) {
+  bubble.style.setProperty('--tip-shift', '0px');
+  wrap.classList.remove('is-below');
+  const r = bubble.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  let shift = 0;
+  if (r.left < 12) shift = 12 - r.left;
+  else if (r.right > vw - 12) shift = vw - 12 - r.right;
+  bubble.style.setProperty('--tip-shift', `${Math.round(shift)}px`);
+  const headerBottom = E.header ? E.header.getBoundingClientRect().bottom : 0;
+  if (r.top < headerBottom + 4) wrap.classList.add('is-below');
+}
+
+function closeTips(dismissFocused = false) {
+  let closed = false;
+  for (const t of document.querySelectorAll('.tip.is-open')) { t.classList.remove('is-open'); closed = true; }
+  if (dismissFocused) {
+    const a = document.activeElement;
+    if (a && a.classList && a.classList.contains('tip-btn')) {
+      const w = a.closest('.tip');
+      if (w && !w.classList.contains('is-dismissed')) { w.classList.add('is-dismissed'); closed = true; }
+    }
+  }
+  return closed;
+}
+
+// ===========================================================================
+// Form
+// ===========================================================================
+function bindForm() {
+  E.form.addEventListener('submit', (e) => e.preventDefault());
+
+  E.case.addEventListener('input', () => {
+    E.sampleChip.hidden = true;
+    renderSamplePicks();
+    autogrow(E.case);
+    updateCounters();
+    onFormInput('case');
+  });
+  E.question.addEventListener('input', () => {
+    autogrow(E.question);
+    updateCounters();
+    onFormInput('question');
+  });
+
+  for (const r of E.modeRadios) r.addEventListener('change', () => { if (r.checked) setMode(r.value); });
+
+  E.presetYesNo.addEventListener('click', presetYesNo);
+  E.clearOptions.addEventListener('click', () => {
+    hideReplaceConfirm();
+    S.options = ['', ''];
+    renderOptionRows(0);
+    onFormInput('options');
+  });
+  E.replaceYes.addEventListener('click', applyYesNo);
+  E.replaceNo.addEventListener('click', () => { hideReplaceConfirm(); E.presetYesNo.focus(); });
+  E.addOption.addEventListener('click', () => addOption(S.options.length));
+
+  E.nDec.addEventListener('click', () => { S.nTouched = true; setN(clampN((Number.isFinite(S.n) ? S.n : 8) - 1)); });
+  E.nInc.addEventListener('click', () => { S.nTouched = true; setN(clampN((Number.isFinite(S.n) ? S.n : 8) + 1)); });
+  E.nInput.addEventListener('input', () => {
+    S.nTouched = true;
+    const v = Number(E.nInput.value);
+    setN(Number.isInteger(v) ? v : NaN, { write: false });
+  });
+  E.nInput.addEventListener('change', () => {
+    const v = Number(E.nInput.value);
+    setN(clampN(Number.isFinite(v) ? Math.round(v) : S.cfg.limits.default_candidates));
+  });
+  E.nInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); E.nInput.dispatchEvent(new Event('change')); }
+  });
+
+  E.sampleBtn.addEventListener('click', () => loadSample());
+  E.clearBtn.addEventListener('click', clearAll);
+  E.submitBtn.addEventListener('click', () => { if (S.running) stopRun(); else submit(); });
+
+  E.form.addEventListener('focusout', () => {
+    if (!S.submitted) return;
+    S.clientErrors = validate(readInputs());
+    renderErrors();
+  });
+  window.addEventListener('resize', () => autogrowAll());
+}
+
+function clampN(v) {
+  const L = S.cfg.limits;
+  return clamp(v, L.min_candidates, L.max_candidates);
+}
+
+function setN(v, { write = true, silent = false } = {}) {
+  const L = S.cfg.limits;
+  S.n = v;
+  if (write && Number.isFinite(v)) E.nInput.value = String(v);
+  E.nDec.disabled = Number.isFinite(v) && v <= L.min_candidates;
+  E.nInc.disabled = Number.isFinite(v) && v >= L.max_candidates;
+  if (!silent) onFormInput('n');
+}
+
+function setMode(mode) {
+  S.mode = mode === 'open' ? 'open' : 'given';
+  for (const r of E.modeRadios) r.checked = r.value === S.mode;
+  E.givenPanel.hidden = S.mode !== 'given';
+  E.openPanel.hidden = S.mode !== 'open';
+  hideReplaceConfirm();
+  onFormInput('mode');
+}
+
+function onFormInput(field) {
+  if (field === 'options') {
+    for (const k of [...S.serverErrors.keys()]) if (k.startsWith('options')) S.serverErrors.delete(k);
+  } else {
+    S.serverErrors.delete(field);
+    if (field === 'case' || field === 'question') S.serverErrors.delete('case');
+  }
+  if (S.submitted) {
+    const fresh = validate(readInputs());
+    // While typing, only update or clear messages that are already showing.
+    for (const k of [...S.clientErrors.keys()]) {
+      if (fresh.has(k)) S.clientErrors.set(k, fresh.get(k)); else S.clientErrors.delete(k);
+    }
+  }
+  renderErrors();
+  renderStale();
+  renderSamples();
+}
+
+function autogrow(el) {
+  if (!el || el.offsetParent === null) return;
+  el.style.height = 'auto';
+  const max = el === E.case ? Math.round(window.innerHeight * 0.6) : 320;
+  const needed = el.scrollHeight + 2;
+  el.style.height = `${Math.min(needed, max)}px`;
+  el.classList.toggle('is-scrolling', needed > max);
+}
+function autogrowAll() { autogrow(E.case); autogrow(E.question); }
+
+function updateCounters() {
+  const L = S.cfg.limits;
+  const n = cpLen(E.case.value);
+  const max = L.max_case_chars;
+  E.caseCounter.textContent = `${fmtInt(n)} / ${fmtInt(max)}`;
+  E.caseCounter.classList.toggle('is-warn', n >= 0.9 * max && n <= max);
+  E.caseCounter.classList.toggle('is-danger', n > max);
+  const q = cpLen(E.question.value);
+  const qmax = L.max_question_chars;
+  E.questionCounter.hidden = q < 0.8 * qmax;
+  E.questionCounter.textContent = `${fmtInt(q)} / ${fmtInt(qmax)}`;
+  E.questionCounter.classList.toggle('is-warn', q >= 0.9 * qmax && q <= qmax);
+  E.questionCounter.classList.toggle('is-danger', q > qmax);
+}
+
+// ----- Option rows -----
+function renderOptionRows(focusIdx = null) {
+  const L = S.cfg.limits;
+  const ol = E.optionRows;
+  ol.replaceChildren();
+  S.options.forEach((val, i) => {
+    const letter = LETTERS[i];
+    const input = h('input', {
+      type: 'text', class: 'text-input', id: `opt-${i}`, autocomplete: 'off', spellcheck: 'false',
+      'aria-label': `Option ${letter}`, 'aria-describedby': `opt-err-${i}`, enterkeyhint: 'next',
+    });
+    input.value = val;
+    input.addEventListener('input', () => { S.options[i] = input.value; onFormInput('options'); });
+    input.addEventListener('keydown', (e) => onOptionKey(e, i, input));
+    input.addEventListener('paste', (e) => onOptionPaste(e, i));
+    const rm = h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Remove option ${letter}`, title: 'Remove' }, icon('x'));
+    rm.addEventListener('click', () => removeOption(i));
+    const err = h('p', { class: 'field-error', id: `opt-err-${i}`, hidden: true });
+    ol.append(h('li', { class: 'option-row' }, h('span', { class: 'letter-badge', 'aria-hidden': 'true' }, letter), input, rm, err));
+  });
+  const full = S.options.length >= L.max_options;
+  E.addOption.disabled = full;
+  E.optionsCount.hidden = !full;
+  E.optionsCount.textContent = `${S.options.length} / ${L.max_options}`;
+  if (S.submitted) S.clientErrors = validate(readInputs());
+  renderErrors();
+  if (focusIdx != null) {
+    const el = ol.children[focusIdx] && ol.children[focusIdx].querySelector('input');
+    if (el) {
+      el.focus();
+      const end = el.value.length;
+      try { el.setSelectionRange(end, end); } catch { /* not a text input */ }
+    }
+  }
+}
+
+function onOptionKey(e, i, input) {
+  if (e.isComposing) return;
+  if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    addOption(i + 1);
+  } else if (e.key === 'Backspace' && input.value === '' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (S.options.length > 2) { e.preventDefault(); removeOption(i, true); }
+    else if (i > 0) { e.preventDefault(); focusOption(i - 1); }
+  } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    moveOption(i, e.key === 'ArrowUp' ? -1 : 1);
+  }
+}
+
+function onOptionPaste(e, i) {
+  const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+  if (!/[\r\n]/.test(text)) return;
+  e.preventDefault();
+  const L = S.cfg.limits;
+  const lines = text.split(/\r\n|\r|\n/).map(stripListMarker).filter(Boolean);
+  if (!lines.length) return;
+  const curEmpty = !S.options[i].trim();
+  const room = L.max_options - S.options.length + (curEmpty ? 1 : 0);
+  const take = lines.slice(0, Math.max(0, room));
+  if (!take.length) { toast(`All ${L.max_options} option rows are in use.`); return; }
+  if (curEmpty) S.options.splice(i, 1, ...take); else S.options.splice(i + 1, 0, ...take);
+  const lastIdx = curEmpty ? i + take.length - 1 : i + take.length;
+  renderOptionRows(lastIdx);
+  onFormInput('options');
+  if (lines.length > take.length) {
+    const left = lines.length - take.length;
+    toast(`${left} ${plural(left, 'line was', 'lines were')} not added: the limit is ${L.max_options} options.`);
+  }
+}
+
+function focusOption(i) {
+  const el = E.optionRows.children[i] && E.optionRows.children[i].querySelector('input');
+  if (el) { el.focus(); const end = el.value.length; try { el.setSelectionRange(end, end); } catch { /* ignore */ } }
+}
+
+function addOption(at) {
+  const L = S.cfg.limits;
+  if (S.options.length >= L.max_options) return;
+  S.options.splice(at, 0, '');
+  renderOptionRows(at);
+  onFormInput('options');
+}
+
+function removeOption(i, focusPrev = false) {
+  if (S.options.length <= 2) {
+    S.options[i] = '';
+    renderOptionRows(i);
+  } else {
+    S.options.splice(i, 1);
+    renderOptionRows(focusPrev ? Math.max(0, i - 1) : Math.min(i, S.options.length - 1));
+  }
+  onFormInput('options');
+}
+
+function moveOption(i, d) {
+  const j = i + d;
+  if (j < 0 || j >= S.options.length) return;
+  [S.options[i], S.options[j]] = [S.options[j], S.options[i]];
+  renderOptionRows(j);
+  onFormInput('options');
+}
+
+function presetYesNo() {
+  const filled = S.options.filter((v) => v.trim()).length;
+  if (S.options.length === 2 && normText(S.options[0]) === 'yes' && normText(S.options[1]) === 'no') return;
+  if (filled > 0) {
+    E.replaceText.textContent = `Replace ${filled} ${plural(filled, 'option', 'options')}?`;
+    E.replaceConfirm.hidden = false;
+    E.replaceYes.focus();
+    return;
+  }
+  applyYesNo();
+}
+
+function applyYesNo() {
+  hideReplaceConfirm();
+  S.options = ['Yes', 'No'];
+  renderOptionRows();
+  onFormInput('options');
+}
+
+function hideReplaceConfirm() { if (E.replaceConfirm) E.replaceConfirm.hidden = true; }
+
+// ----- Inputs and validation -----
+function effectiveOptions() {
+  const vals = S.options.map((v) => v.trim());
+  let end = vals.length;
+  while (end > 0 && !vals[end - 1]) end -= 1; // trailing empty rows are not sent
+  return vals.slice(0, end);
+}
+
+function readInputs() {
+  const inp = { case: E.case.value.trim(), question: E.question.value.trim(), mode: S.mode };
+  if (S.mode === 'given') inp.options = effectiveOptions();
+  else inp.n = S.n;
+  return inp;
+}
+
+function signature(inp) {
+  return JSON.stringify([inp.case, inp.question, inp.mode, inp.mode === 'given' ? inp.options : inp.n]);
+}
+
+function dupKey(t) { return normalizeOption(t) || t; }
+
+function validate(inp) {
+  const L = S.cfg.limits;
+  const m = new Map();
+  const cl = cpLen(inp.case);
+  if (!inp.case) m.set('case', 'Required');
+  else if (cl < L.min_case_chars) m.set('case', `At least ${fmtInt(L.min_case_chars)} characters`);
+  else if (cl > L.max_case_chars) m.set('case', `At most ${fmtInt(L.max_case_chars)} characters`);
+  if (!inp.question) m.set('question', 'Required');
+  else if (cpLen(inp.question) > L.max_question_chars) m.set('question', `At most ${fmtInt(L.max_question_chars)} characters`);
+  if (inp.mode === 'given') {
+    const seen = new Map();
+    inp.options.forEach((t, i) => {
+      const k = `options[${i}]`;
+      if (!t) { m.set(k, 'Empty option'); return; }
+      if (cpLen(t) > L.max_option_chars) { m.set(k, `At most ${fmtInt(L.max_option_chars)} characters`); return; }
+      const key = dupKey(t);
+      if (seen.has(key)) m.set(k, `Same as option ${LETTERS[seen.get(key)]}`);
+      else seen.set(key, i);
+    });
+    if (inp.options.filter(Boolean).length < 2) m.set('options', 'At least 2 options');
+    else if (inp.options.length > L.max_options) m.set('options', `At most ${L.max_options} options`);
+  } else {
+    const n = inp.n;
+    if (!Number.isInteger(n) || n < L.min_candidates || n > L.max_candidates) {
+      m.set('n', `Choose between ${L.min_candidates} and ${L.max_candidates} candidates`);
+    }
+  }
+  return m;
+}
+
+function fieldKey(raw) {
+  const f = String(raw || '').replace(/^body\./, '');
+  const m = /^options(?:\[(\d+)\]|\.(\d+))$/.exec(f);
+  if (m) return `options[${m[1] ?? m[2]}]`;
+  if (['case', 'question', 'options', 'n'].includes(f)) return f;
+  return null;
+}
+
+function problemText(key, problem) {
+  const L = S.cfg.limits;
+  const p = String(problem || '');
+  const isRow = key.startsWith('options[');
+  if (p.startsWith('duplicate_of:')) return `Same as option ${p.slice('duplicate_of:'.length)}`;
+  switch (p) {
+    case 'required': return isRow ? 'Empty option' : 'Required';
+    case 'too_long':
+      if (key === 'case') return `At most ${fmtInt(L.max_case_chars)} characters`;
+      if (key === 'question') return `At most ${fmtInt(L.max_question_chars)} characters`;
+      if (isRow) return `At most ${fmtInt(L.max_option_chars)} characters`;
+      return 'Too long';
+    case 'too_short':
+      if (key === 'case') return `At least ${fmtInt(L.min_case_chars)} characters`;
+      if (key === 'options') return 'At least 2 options';
+      return 'Too short';
+    case 'reserved': return "'Something else' is added automatically";
+    case 'too_many': return key === 'n' ? `At most ${L.max_candidates} candidates` : `At most ${L.max_options} options`;
+    case 'too_few': return key === 'n' ? `At least ${L.min_candidates} candidates` : 'At least 2 options';
+    default: return 'Check this field';
+  }
+}
+
+function errorTarget(key) {
+  if (key === 'case') return { input: E.case, err: E.caseError };
+  if (key === 'question') return { input: E.question, err: E.questionError };
+  if (key === 'options') return { input: null, err: E.optionsError };
+  if (key === 'n') return { input: E.nInput, err: E.nError, wrap: E.nStepper };
+  const m = /^options\[(\d+)\]$/.exec(key);
+  if (m) {
+    const row = E.optionRows.children[Number(m[1])];
+    if (row) return { input: row.querySelector('input'), err: row.querySelector('.field-error') };
+  }
+  return null;
+}
+
+function setErr(el, msg) {
+  if (!el) return;
+  el.replaceChildren();
+  if (msg) el.append(icon('alert-triangle', 'icon--sm'), h('span', null, msg));
+  el.hidden = !msg;
+}
+
+function effectiveErrors() { return new Map([...S.clientErrors, ...S.serverErrors]); }
+
+function renderErrors() {
+  const errs = effectiveErrors();
+  const keys = ['case', 'question', 'options', 'n', ...S.options.map((_, i) => `options[${i}]`)];
+  for (const k of keys) {
+    const t = errorTarget(k);
+    if (!t) continue;
+    const msg = errs.get(k) || '';
+    setErr(t.err, msg);
+    if (t.input) t.input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+    if (t.wrap) t.wrap.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+}
+
+function focusFirstError() {
+  const errs = effectiveErrors();
+  const order = ['case', 'question'];
+  if (S.mode === 'given') order.push(...S.options.map((_, i) => `options[${i}]`), 'options');
+  else order.push('n');
+  for (const k of order) {
+    if (!errs.has(k)) continue;
+    if (k === 'options') {
+      const inputs = [...E.optionRows.querySelectorAll('input')];
+      (inputs.find((x) => !x.value.trim()) || inputs[0] || E.addOption).focus();
+    } else {
+      const t = errorTarget(k);
+      if (t && t.input) t.input.focus();
+    }
+    return;
+  }
+}
+
+function applyServerFieldErrors(e) {
+  if (e.code === 'case_too_long' || e.code === 'unsupported_input') {
+    S.serverErrors.set('case', e.info.message || FIXED[e.code]);
+    renderErrors();
+    return true;
+  }
+  if (e.code !== 'invalid_input') return false;
+  const fields = Array.isArray(e.info.fields) ? e.info.fields : [];
+  if (!fields.length) return false;
+  const mapped = [];
+  for (const f of fields) {
+    let key = fieldKey(f && f.field);
+    if (!key) return false;
+    // In open mode the options are the model's candidates: report them on the candidate stepper.
+    if (S.mode === 'open' && key.startsWith('options')) key = 'n';
+    mapped.push([key, problemText(key, f.problem)]);
+  }
+  for (const [k, msg] of mapped) S.serverErrors.set(k, msg);
+  renderErrors();
+  return true;
+}
+
+// ----- Samples, clear, undo -----
+/** The fictional samples offered above the form: SAMPLES, preceded by the mock backend's own sample when it is not
+ *  one of them. */
+function samples() {
+  const srv = S.cfg.mock && S.cfg.mock.sample;
+  const ok = srv && typeof srv.case === 'string' && typeof srv.question === 'string'
+    && Array.isArray(srv.options) && srv.options.length >= 2;
+  if (!ok || SAMPLES.some((x) => x.case === srv.case)) return SAMPLES;
+  const label = typeof srv.label === 'string' && srv.label.trim() ? srv.label.trim() : 'Fictional sample';
+  return [{ label, mode: 'given', case: srv.case, question: srv.question, options: srv.options.map(String) }, ...SAMPLES];
+}
+
+/** One chip per sample scenario, in the form's samples box and (compact) in the summary card shown after a run, so
+ *  another scenario is one click away from a result too. Rebuilt only when the list changes (so a focused chip keeps
+ *  focus); the loaded sample's chip carries aria-current until the case is edited. */
+function renderSamplePicks() {
+  const list = samples();
+  const key = list.map((x) => x.label).join('\u0001');
+  const hosts = [E.samplePicks, E.summaryPicks].filter(Boolean);
+  if (key !== S.samplesKey) {
+    S.samplesKey = key;
+    for (const host of hosts) {
+      const fromSummary = host === E.summaryPicks;
+      host.replaceChildren(...list.map((x, i) => {
+        const b = h('button', { type: 'button', class: 'chip-btn sample-pick', title: `Load the fictional sample “${x.label}”` }, x.label);
+        b.addEventListener('click', () => loadSample(i, { fromSummary }));
+        return b;
+      }));
+    }
+  }
+  const current = E.sampleChip.hidden ? null : S.sampleLoaded;
+  for (const host of hosts) {
+    [...host.children].forEach((b, i) => {
+      if (current === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
+  }
+}
+
+function formIsEmpty() {
+  return !E.case.value.trim() && !E.question.value.trim() && !S.options.some((v) => v.trim()) && !S.run;
+}
+
+/** Whether the form holds input of the person's own: anything other than nothing or an unedited sample. Loading a
+ *  sample over such input offers Undo. */
+function formHasOwnInput() {
+  if (!E.case.value.trim() && !E.question.value.trim() && !S.options.some((v) => v.trim())) return false;
+  const s = !E.sampleChip.hidden && Number.isInteger(S.sampleLoaded) ? samples()[S.sampleLoaded] : null;
+  if (!s || E.case.value !== s.case || E.question.value !== s.question || S.mode !== s.mode) return true;
+  if (s.mode === 'given') return S.options.length !== s.options.length || S.options.some((v, i) => v !== s.options[i]);
+  return S.n !== s.n;
+}
+
+/** The empty-state callout ("New here? ...") shows only while the form is empty; the sample button and chips stay. */
+function renderSamples() {
+  if (!E.samples) return;
+  const empty = formIsEmpty();
+  E.samplesCallout.hidden = !empty;
+  E.samples.classList.toggle('is-compact', !empty);
+}
+
+/** What Undo restores after Clear or after a sample replaced the person's own input. */
+function snapshotForm(kind) {
+  return {
+    kind, case: E.case.value, question: E.question.value, mode: S.mode, options: [...S.options], n: S.n,
+    run: S.run, collapsed: E.form.hidden, sample: !E.sampleChip.hidden, sampleLoaded: S.sampleLoaded,
+    submitted: S.submitted,
+  };
+}
+
+/** The "... · Undo" toast for snapshot ``snap`` (S.undo). A toast that expires or is replaced forgets only its own
+ *  snapshot, never a newer one. */
+function offerUndo(text, snap) {
+  toast(text, {
+    action: 'Undo',
+    onAction: undoClear,
+    duration: 8000,
+    onExpire: () => { if (S.undo === snap) S.undo = null; },
+  });
+}
+
+/** Loads sample ``idx`` (a chip), or the next one in turn (the "Try a fictional sample case" button). Input of the
+ *  person's own is never lost: it is kept for Undo (the "Replaced your case" toast), as Clear does. */
+function loadSample(idx = null, { fromSummary = false } = {}) {
+  const list = samples();
+  const i = Number.isInteger(idx) ? clamp(idx, 0, list.length - 1) : S.sampleIdx % list.length;
+  const s = list[i];
+  if (S.running) stopRun({ silent: true });
+  const own = formHasOwnInput();
+  if (own) S.undo = snapshotForm('sample');
+  S.sampleIdx = i + 1;
+  S.sampleLoaded = i;
+  if (E.form.hidden) expandForm();
+  E.case.value = s.case;
+  E.question.value = s.question;
+  if (s.mode === 'given') { S.options = [...s.options]; renderOptionRows(); }
+  else { S.nTouched = true; setN(s.n, { silent: true }); }
+  setMode(s.mode);
+  E.sampleChip.hidden = false;
+  S.clientErrors.clear();
+  S.serverErrors.clear();
+  updateCounters();
+  autogrowAll();
+  renderErrors();
+  renderStale();
+  renderSamplePicks();
+  renderSamples();
+  E.sampleBtn.title = `Loaded fictional sample ${i + 1} of ${list.length}: ${s.label}`;
+  if (fromSummary) {
+    // The clicked chip was in the summary card, now hidden: keep focus on the same chip in the form's samples box.
+    const twin = E.samplePicks && E.samplePicks.children[i];
+    if (twin) twin.focus({ preventScroll: true });
+    E.samples.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+  if (own) offerUndo('Replaced your case with a fictional sample', S.undo);
+  announce(`Fictional sample loaded: ${s.label}.`);
+}
+
+function clearAll() {
+  const any = E.case.value || E.question.value || S.options.some((v) => v.trim()) || S.run;
+  if (!any) return;
+  if (S.running) stopRun({ silent: true });
+  S.undo = snapshotForm('clear');
+  E.case.value = '';
+  E.question.value = '';
+  S.options = ['', ''];
+  S.run = null;
+  S.view = null;
+  S.submitted = false;
+  S.clientErrors.clear();
+  S.serverErrors.clear();
+  E.sampleChip.hidden = true;
+  hideReplaceConfirm();
+  hideResults();
+  E.summary.hidden = true;
+  E.form.hidden = false;
+  E.form.classList.remove('is-leaving');
+  renderOptionRows();
+  updateCounters();
+  autogrowAll();
+  renderErrors();
+  renderSamplePicks();
+  renderSamples();
+  offerUndo('Cleared', S.undo);
+}
+
+/** Undo for Clear and for a sample that replaced the person's input: restores the case, question, mode, options and
+ *  candidate count, and the result shown then (after a sample, only while it is still the current result). */
+function undoClear() {
+  const u = S.undo;
+  if (!u) return;
+  S.undo = null;
+  E.case.value = u.case;
+  E.question.value = u.question;
+  S.options = u.options;
+  S.n = u.n;
+  setN(u.n, { silent: true });
+  setMode(u.mode);
+  renderOptionRows();
+  E.sampleChip.hidden = !u.sample;
+  S.sampleLoaded = u.sampleLoaded;
+  S.submitted = u.submitted;
+  updateCounters();
+  const restoreRun = u.run && (u.kind !== 'sample' || S.run === u.run);
+  if (restoreRun) {
+    S.run = u.run;
+    showResults();
+    renderResults();
+    if (u.collapsed) {
+      E.form.hidden = true;
+      renderSummary();
+      E.summary.hidden = false;
+    }
+  }
+  autogrowAll();
+  renderStale();
+  renderSamplePicks();
+  renderSamples();
+  announce(u.kind === 'sample' ? 'Your case is back.' : 'Restored.');
+}
+
+// ===========================================================================
+// Run flow
+// ===========================================================================
+function submit() {
+  if (!S.configLoaded) {
+    // Never run with the built-in defaults: they would mislabel the backend and the limits.
+    loadConfig().then(() => {
+      if (S.configLoaded) submit();
+      else toast("Can't load Decision Studio's configuration. Is the studio server running?", { iconName: 'alert-triangle' });
+    });
+    return;
+  }
+  hideReplaceConfirm();
+  S.submitted = true;
+  S.serverErrors.clear();
+  const inp = readInputs();
+  S.clientErrors = validate(inp);
+  renderErrors();
+  if (S.clientErrors.size) { focusFirstError(); return; }
+  startRun(inp);
+}
+
+function newRun(inp) {
+  S.seq += 1;
+  return {
+    seq: S.seq,
+    inputs: inp,
+    sig: signature(inp),
+    ctrls: new Set(),
+    t0: performance.now(),
+    stage: inp.mode === 'open' ? 'candidates' : 'decide',
+    ratAttempt: 0,
+    nScoring: inp.mode === 'given' ? inp.options.length : null,
+    candidates: null,
+    decideReq: null,
+    decide: null,
+    decidedWall: null,
+    finishedPerf: null,
+    endPerf: null,
+    endWall: null,
+    probs: { state: 'loading' },
+    rationale: { state: 'loading' },
+    testing: { state: 'loading' },
+    error: null,
+  };
+}
+
+function startRun(inp) {
+  if (S.run) for (const c of S.run.ctrls) c.abort();
+  const run = newRun(inp);
+  S.run = run;
+  S.view = null;
+  S.showHidden = false;
+  S.showRaw = false;
+  showResults();
+  renderResults();
+  updateRunning();
+  // Progress must be visible: the results sit below a tall form, so bring the run rule into view now.
+  requestAnimationFrame(() => { if (isCurrent(run)) scrollToResultsIfNeeded(); });
+  execute(run);
+}
+
+async function execute(run) {
+  const inp = run.inputs;
+  try {
+    let options = inp.options;
+    if (inp.mode === 'open') {
+      const c = await runFetch(run, API.candidates, { case: inp.case, question: inp.question, n: inp.n });
+      run.candidates = c;
+      options = Array.isArray(c.candidates) ? c.candidates : [];
+      run.stage = 'decide';
+      run.nScoring = options.length + 1;
+      renderProbs();
+      renderRunMeta();
+    }
+    run.decideReq = { case: inp.case, question: inp.question, mode: inp.mode, options };
+    const d = await runFetch(run, API.decide, run.decideReq);
+    run.decide = d;
+    run.decidedWall = Date.now();
+    syncBackend(d.backend);
+    run.probs = { state: 'ok' };
+    renderProbs({ animate: true });
+    renderRationale();
+    renderTesting();
+    renderRunMeta();
+    announceDecide(run);
+    collapseForm();
+    startRationale(run);
+    startTesting(run, false);
+  } catch (e) {
+    if (!isCurrent(run) || (e && e.name === 'StaleRun')) return;
+    if (e && e.name === 'AbortError') { markStopped(run); return; }
+    handleStageError(run, e instanceof ApiError ? e : new ApiError(0, { code: 'internal' }));
+  }
+}
+
+function handleStageError(run, e) {
+  run.endPerf = performance.now();
+  run.endWall = Date.now();
+  if (FIELD_CODES.has(e.code) && applyServerFieldErrors(e)) {
+    S.run = null;
+    S.view = null;
+    hideResults();
+    scheduleRunningUpdate();
+    focusFirstError();
+    return;
+  }
+  run.error = e;
+  run.probs = { state: 'error' };
+  run.rationale = { state: 'idle' };
+  run.testing = { state: 'idle' };
+  renderResults();
+  scheduleRunningUpdate();
+}
+
+async function startRationale(run, { retry = false } = {}) {
+  if (!isCurrent(run) || !run.decide) return;
+  if (retry) run.ratAttempt = Math.min(MAX_RATIONALE_ATTEMPT, run.ratAttempt + 1);
+  if ((S.cfg.rationale && S.cfg.rationale.mode) === 'off') {
+    run.rationale = { state: 'off', data: { mode: 'off' } };
+    renderRationale();
+    finishCheck(run);
+    return;
+  }
+  run.rationale = { state: 'loading' };
+  renderRationale();
+  renderRunMeta();
+  try {
+    const data = await runFetch(run, API.rationale, { ...run.decideReq, run_token: run.decide.run_token, attempt: run.ratAttempt });
+    run.rationale = { state: data.state || 'error', data };
+    announce(data.state === 'ok' ? 'Rationale ready.' : data.state === 'off' ? 'Rationale is turned off.' : 'Rationale not available.');
+  } catch (e) {
+    if (!isCurrent(run) || (e && e.name === 'StaleRun')) return;
+    if (e && e.name === 'AbortError') run.rationale = { state: 'stopped' };
+    else if (TOKEN_CODES.has(e.code)) run.rationale = { state: 'token', error: e };
+    else run.rationale = { state: 'error', data: { code: e.code }, error: e };
+  }
+  renderRationale();
+  finishCheck(run);
+}
+
+async function startTesting(run, override) {
+  if (!isCurrent(run) || !run.decide) return;
+  run.testing = { state: 'loading', override };
+  renderTesting();
+  renderRunMeta();
+  try {
+    const data = await runFetch(run, API.testing, { ...run.decideReq, run_token: run.decide.run_token, override: !!override });
+    run.testing = { state: data.state || 'error', data };
+    const n = Array.isArray(data.items) ? data.items.length : 0;
+    if (data.state === 'ok') announce(`${n} testing ${plural(n, 'suggestion', 'suggestions')} ready.`);
+    else if (data.state === 'gated') announce('No further testing suggested.');
+    else if (data.state === 'empty') announce('No testing suggestions found.');
+    else announce('Testing suggestions not available.');
+  } catch (e) {
+    if (!isCurrent(run) || (e && e.name === 'StaleRun')) return;
+    if (e && e.name === 'AbortError') run.testing = { state: 'stopped' };
+    else if (TOKEN_CODES.has(e.code)) run.testing = { state: 'token', error: e };
+    else run.testing = { state: 'error', data: { error_class: clientErrorLabel(e) } };
+  }
+  renderTesting();
+  finishCheck(run);
+}
+
+function clientErrorLabel(e) {
+  if (!e) return 'error';
+  if (e.code === 'studio_unreachable') return "Decision Studio's server unreachable";
+  if (e.status) return `HTTP ${e.status}`;
+  return e.code || 'error';
+}
+
+function finishCheck(run) {
+  if (!isCurrent(run)) return;
+  if (run.probs.state === 'ok' && run.rationale.state !== 'loading' && run.testing.state !== 'loading' && !run.finishedPerf) {
+    run.finishedPerf = performance.now();
+  }
+  renderRunMeta();
+}
+
+function markStopped(run) {
+  if (!run) return;
+  let changed = false;
+  for (const k of ['probs', 'rationale', 'testing']) {
+    if (run[k].state === 'loading') { run[k] = { state: 'stopped' }; changed = true; }
+  }
+  if (!run.endPerf) { run.endPerf = performance.now(); run.endWall = Date.now(); }
+  if (run.probs.state === 'ok' && !run.finishedPerf) run.finishedPerf = performance.now();
+  if (changed && isCurrent(run)) renderResults();
+}
+
+function stopRun({ silent = false } = {}) {
+  const run = S.run;
+  if (!run || !run.ctrls.size) return;
+  for (const c of run.ctrls) c.abort();
+  run.ctrls.clear();
+  markStopped(run);
+  updateRunning();
+  if (!silent) toast('Stopped', { iconName: 'stop' });
+}
+
+let runningTimer = null;
+function scheduleRunningUpdate() {
+  // Deferred so the gap between one request ending and the next starting does not flicker the UI.
+  if (runningTimer) return;
+  runningTimer = setTimeout(() => { runningTimer = null; updateRunning(); }, 0);
+}
+
+function updateRunning() {
+  const run = S.run;
+  const running = !!run && run.ctrls.size > 0;
+  if (running !== S.running) {
+    S.running = running;
+    E.submitSpinner.hidden = !running;
+    E.submitLabel.textContent = running ? 'Stop' : 'Estimate probabilities';
+    E.submitKbd.textContent = running ? 'Esc' : (S.isMac ? '⌘↵' : 'Ctrl ↵');
+    E.submitBtn.classList.toggle('is-running', running);
+    if (running && !S.metaTimer) S.metaTimer = setInterval(renderRunMeta, 100);
+    if (!running && S.metaTimer) { clearInterval(S.metaTimer); S.metaTimer = null; }
+  }
+  renderRunMeta();
+}
+
+function announceDecide(run) {
+  const vm = probModel(run.decide, run.inputs.mode);
+  if (!vm.leader) return;
+  announce(`Probabilities ready. Most likely: ${vm.leader.text}, ${pctSpeech(vm.leader.display)}.`);
+}
+
+// ----- Form collapse / expand -----
+function collapseForm() {
+  if (E.form.hidden) return;
+  if (S.prefs.keepOpen) { scrollToResultsIfNeeded(); return; }
+  const active = document.activeElement;
+  // Never collapse the form under someone who is editing it: focus in a text field AND inputs changed since the
+  // run started. A run started with the shortcut from the Case box (nothing typed since) still collapses.
+  const typing = active && E.form.contains(active) && (active.tagName === 'TEXTAREA' || (active.tagName === 'INPUT' && /^(text|number)$/.test(active.type)));
+  if (typing && S.run && signature(readInputs()) !== S.run.sig) {
+    renderStale();
+    return;
+  }
+  const hadFocus = active && E.form.contains(active);
+  const done = () => {
+    if (!S.run || !S.run.decide) { E.form.classList.remove('is-leaving'); return; }
+    E.form.hidden = true;
+    E.form.classList.remove('is-leaving');
+    renderSummary();
+    E.summary.hidden = false;
+    E.summary.classList.remove('enter');
+    void E.summary.offsetWidth;
+    E.summary.classList.add('enter');
+    if (hadFocus) E.summaryEdit.focus({ preventScroll: true });
+    renderStale();
+    scrollToResultsIfNeeded();
+  };
+  if (reducedMotion()) { done(); return; }
+  E.form.classList.add('is-leaving');
+  setTimeout(done, 200);
+}
+
+function expandForm(focusEl) {
+  E.summary.hidden = true;
+  E.form.hidden = false;
+  E.form.classList.remove('is-leaving');
+  E.form.classList.remove('enter');
+  void E.form.offsetWidth;
+  E.form.classList.add('enter');
+  autogrowAll();
+  renderStale();
+  if (focusEl) focusEl.focus();
+}
+
+function renderSummary() {
+  const run = S.run;
+  if (!run) return;
+  E.summaryCase.textContent = run.inputs.case;
+  E.summaryQuestion.textContent = run.inputs.question;
+  if (run.inputs.mode === 'given') {
+    E.summaryMeta.textContent = `Given options · ${run.inputs.options.length}`;
+  } else {
+    const n = run.candidates && Array.isArray(run.candidates.candidates) ? run.candidates.candidates.length : run.inputs.n;
+    E.summaryMeta.textContent = `Open differential · ${n} ${plural(n, 'candidate', 'candidates')}`;
+  }
+}
+
+function scrollToResultsIfNeeded() {
+  const r = E.results.getBoundingClientRect();
+  const headerH = E.header.getBoundingClientRect().height;
+  if (r.top >= headerH && r.top <= window.innerHeight - 160) return;
+  window.scrollTo({ top: window.scrollY + r.top - headerH - 16, behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
+function showResults() { E.results.hidden = false; E.skip.hidden = false; }
+function hideResults() { E.results.hidden = true; E.skip.hidden = true; E.summary.hidden = true; E.form.hidden = false; }
+
+function renderStale() {
+  const run = S.run;
+  const show = !!run && run.probs.state === 'ok' && !E.form.hidden && signature(readInputs()) !== run.sig;
+  E.stale.hidden = !show;
+}
+
+// ===========================================================================
+// Results rendering
+// ===========================================================================
+function bindResults() {
+  E.summaryEdit.addEventListener('click', () => expandForm(E.case));
+  E.summaryRerun.addEventListener('click', submit);
+  E.staleRerun.addEventListener('click', submit);
+  E.copyBtn.addEventListener('click', copyResult);
+}
+
+function renderResults(opts = {}) {
+  renderStale();
+  renderRunMeta();
+  renderBanner();
+  renderProbs(opts);
+  renderRationale();
+  renderTesting();
+}
+
+function renderRunMeta() {
+  const run = S.run;
+  const el = E.runMeta;
+  if (!el) return;
+  el.replaceChildren();
+  if (!run) { E.copyBtn.disabled = true; return; }
+  const now = performance.now();
+  let text;
+  let live = false;
+  if (run.probs.state === 'loading') {
+    live = true;
+    text = run.stage === 'candidates'
+      ? `Proposing candidates… ${secs(now - run.t0)}`
+      : `Scoring ${run.nScoring} options… ${secs(now - run.t0)}`;
+  } else if (run.probs.state === 'error') {
+    text = `No result · ${clock(run.endWall || Date.now())} · ${secs((run.endPerf || now) - run.t0)}`;
+  } else if (run.probs.state === 'stopped') {
+    text = `Stopped · ${clock(run.endWall || Date.now())} · ${secs((run.endPerf || now) - run.t0)}`;
+  } else {
+    const pending = [];
+    if (run.rationale.state === 'loading') pending.push('Writing rationale');
+    if (run.testing.state === 'loading') pending.push('Checking tests');
+    if (pending.length && S.running) {
+      live = true;
+      text = run.finishedPerf ? `${pending.join(' · ')}…` : `${pending.join(' · ')} · ${secs(now - run.t0)}`;
+    } else {
+      text = `RESULT · ${clock(run.decidedWall || Date.now())} · ${secs((run.finishedPerf || run.endPerf || now) - run.t0)} · ${modelLabel()}`;
+    }
+  }
+  if (live) el.append(h('span', { class: 'run-pulse', 'aria-hidden': 'true' }));
+  el.append(h('span', null, text));
+  E.copyBtn.disabled = !(run.decide && run.probs.state === 'ok');
+}
+
+function renderBanner() {
+  const el = E.banner;
+  el.replaceChildren();
+  const run = S.run;
+  const e = run && run.probs.state === 'error' ? run.error : null;
+  el.hidden = !e;
+  if (!e) return;
+  const code = e.code;
+  const body = h('div', { class: 'banner-body' }, h('p', { class: 'banner-title' }, e.info.message || FIXED[code] || FIXED.internal));
+  if (CAUSE[code]) body.append(h('p', { class: 'banner-cause' }, CAUSE[code]));
+  if (e.info.request_id) body.append(h('p', { class: 'banner-req' }, `Request ${e.info.request_id}`));
+  const actions = h('div', { class: 'banner-actions' });
+  if (RETRYABLE.has(code)) actions.append(button('Retry', 'btn btn--outline btn--sm', submit));
+  if (code === 'candidates_unparsable' || code === 'too_few_candidates') {
+    actions.append(button('Switch to Given options', 'btn btn--ghost btn--sm', switchToGiven));
+  }
+  if (actions.childElementCount) body.append(actions);
+  el.append(icon('alert-triangle'), body);
+}
+
+function switchToGiven() {
+  setMode('given');
+  if (E.form.hidden) expandForm();
+  const first = E.optionRows.querySelector('input');
+  if (first) first.focus();
+}
+
+// ----- Probabilities -----
+function probModel(d, mode) {
+  const opts = (Array.isArray(d.options) ? d.options : []).map((o, i) => ({
+    key: o.key || LETTERS[i],
+    text: String(o.text ?? ''),
+    prob: num(o.prob),
+    raw: o.raw_prob == null ? num(o.prob) : num(o.raw_prob),
+    display: o.display || fmtPct(num(o.prob)),
+    se: !!o.something_else,
+    idx: i,
+  }));
+  const byProb = (a, b) => b.prob - a.prob || a.idx - b.idx;
+  const named = opts.filter((o) => !o.se);
+  const se = opts.find((o) => o.se) || null;
+  const sorted = [...opts].sort(byProb);
+  const namedSorted = [...named].sort(byProb);
+  const topNamed = namedSorted[0] || null;
+  const u = d.uncertainty || {};
+  const seLeads = !!se && (u.something_else_leads === true || sorted[0] === se);
+  const leader = seLeads ? se : topNamed;
+  let runner = null;
+  if (seLeads) runner = topNamed;
+  else if (leader) runner = (u.runner_up_key && opts.find((o) => o.key === u.runner_up_key && o !== leader)) || sorted.find((o) => o !== leader) || null;
+  let binary = null;
+  if (d.binary && named.length === 2 && !se) {
+    const yes = named.find((o) => normText(o.text) === 'yes');
+    const no = named.find((o) => normText(o.text) === 'no');
+    if (yes && no) binary = { yes, no };
+  }
+  const cal = d.calibration || {};
+  const c = d.confidence;
+  const conf = c && Number.isFinite(Number(c.value)) ? {
+    value: num(c.value),
+    display: c.display || fmtConf(c.value),
+    method: c.method || (S.cfg.confidence && S.cfg.confidence.method) || 'chance_top',
+    k: c.k, pMax: c.p_max,
+  } : null;
+  return {
+    opts, named, se, sorted, namedSorted, topNamed, seLeads, leader, runner, binary, conf,
+    mode: d.mode || mode,
+    calibrated: !!cal.applied,
+    method: cal.method || (S.cfg.calibration && S.cfg.calibration.method) || 'identity',
+  };
+}
+
+function renderProbs({ animate = false } = {}) {
+  const host = E.probs;
+  host.replaceChildren();
+  S.view = null;
+  const run = S.run;
+  if (!run) return;
+  const st = run.probs.state;
+  host.hidden = st === 'error';
+  host.setAttribute('aria-busy', st === 'loading' ? 'true' : 'false');
+  if (st === 'loading') { host.append(probSkeleton(run)); return; }
+  if (st === 'stopped') { host.append(h('p', { class: 'stopped-line' }, 'Stopped.')); return; }
+  if (st !== 'ok' || !run.decide) return;
+
+  const d = run.decide;
+  const vm = probModel(d, run.inputs.mode);
+  const wrap = h('div', { class: animate ? 'enter' : null });
+
+  const top = h('div', { class: 'prob-top' }, h('p', { class: 'overline', 'aria-hidden': 'true' }, vm.binary ? 'Probability of yes' : 'Most likely'));
+  if (vm.mode === 'open') top.append(button('Edit as options', 'btn btn--ghost btn--sm', editAsOptions, { title: 'Copy these candidates into Given options' }));
+  wrap.append(top);
+
+  if (vm.binary) wrap.append(binaryView(vm, animate));
+  else wrap.append(headlineView(vm));
+  const cue = cueView(vm);
+  if (cue) wrap.append(cue);
+
+  if (!vm.binary) {
+    wrap.append(toolbarView(vm));
+    const listHost = h('div', { class: 'list-host' });
+    wrap.append(listHost);
+    S.view = { vm, listHost };
+    renderProbList(animate);
+  } else if (needsRoundingNote([vm.binary.yes.display, vm.binary.no.display])) {
+    wrap.append(h('p', { class: 'round-note' }, 'Shown values may not sum to 100% because of rounding.'));
+  }
+
+  wrap.append(...footnoteView(vm, d));
+  host.append(wrap);
+}
+
+function probSkeleton(run) {
+  const wrap = h('div', { class: 'sk-probs' });
+  if (run.inputs.mode === 'open') {
+    wrap.append(h('p', { class: 'sk-caption' }, run.stage === 'candidates' ? 'Proposing candidates…' : `Scoring ${run.nScoring} options…`));
+  } else {
+    wrap.append(h('p', { class: 'sr-only' }, 'Scoring options…'));
+  }
+  const vis = h('div', { 'aria-hidden': 'true' },
+    h('span', { class: 'sk sk-overline' }),
+    h('div', { class: 'sk-headline' }, h('span', { class: 'sk sk-text' }), h('span', { class: 'sk sk-num' })),
+    h('span', { class: 'sk sk-cue' }));
+  const rows = h('div', { class: 'sk-rows' });
+  for (let i = 0; i < 4; i += 1) {
+    rows.append(h('div', { class: 'sk-row' }, h('span', { class: 'sk sk-letter' }), h('span', { class: 'sk sk-label' }),
+      h('span', { class: 'sk sk-val' }), h('span', { class: 'sk sk-bar' })));
+  }
+  vis.append(rows);
+  wrap.append(vis);
+  return wrap;
+}
+
+function headlineView(vm) {
+  const L = vm.leader;
+  const box = h('div', null);
+  if (!L) return box;
+  box.append(h('p', { class: 'sr-only' }, `Most likely: ${L.text}, ${pctSpeech(L.display)}.`));
+  box.append(h('div', { class: 'headline', 'aria-hidden': 'true' },
+    h('p', { class: `headline-text${L.se ? ' is-else' : ''}`, title: L.text }, L.text),
+    h('p', { class: 'headline-num', title: `p = ${fixed(L.prob, 5)}` }, L.display)));
+  if (vm.seLeads) {
+    box.append(h('p', { class: 'headline-note' }, 'The model puts most probability outside its own candidates. Try rephrasing the question or entering options yourself.'));
+  }
+  return box;
+}
+
+function binaryView(vm, animate) {
+  const { yes, no } = vm.binary;
+  const box = h('div', { class: 'binary' });
+  box.append(h('p', { class: 'sr-only' }, `Probability of yes: ${pctSpeech(yes.display)}. No: ${pctSpeech(no.display)}.`));
+  const head = h('div', { class: 'binary-head', 'aria-hidden': 'true' },
+    h('span', { class: 'binary-num', title: `p = ${fixed(yes.prob, 5)}` }, yes.display),
+    h('span', { class: 'binary-no', title: `p = ${fixed(no.prob, 5)}` }, 'No ', h('b', null, no.display)));
+  if (vm.calibrated && S.showRaw) head.append(h('span', { class: 'prob-raw' }, `raw: Yes ${fmtPct(yes.raw)} · No ${fmtPct(no.raw)}`));
+  box.append(head);
+  const yesSeg = h('span', { class: 'split-yes' });
+  const noSeg = h('span', { class: 'split-no', hidden: no.prob <= 0 });
+  box.append(h('div', { class: 'split', 'aria-hidden': 'true' }, yesSeg, noSeg));
+  box.append(h('div', { class: 'split-labels', 'aria-hidden': 'true' }, h('span', null, 'Yes'), h('span', null, 'No')));
+  const line = confidenceLine(vm); // directly under the split bar and its labels
+  if (line) box.append(line);
+  const apply = () => {
+    yesSeg.style.width = yes.prob > 0 ? `max(2px, calc(${(Math.min(1, yes.prob) * 100).toFixed(4)}% - 1px))` : '0px';
+  };
+  if (animate && !reducedMotion()) requestAnimationFrame(() => requestAnimationFrame(apply));
+  else { yesSeg.classList.add('no-anim'); apply(); }
+  return box;
+}
+
+/** Margin line under the headline. The qualitative label (Confident / Leaning / Uncertain) it used to carry is
+ *  gone: the numeric chance-corrected confidence under the bars replaces it (one measure, one place). */
+function cueView(vm) {
+  let text = '';
+  if (vm.binary) {
+    const { yes, no } = vm.binary;
+    const lead = yes.prob >= no.prob ? 'Yes' : 'No';
+    text = `“${lead}” ahead by ${marginPoints(Math.abs(yes.prob - no.prob))}`;
+  } else if (vm.leader && vm.runner) {
+    text = `Ahead of “${vm.runner.text}” by ${marginPoints(vm.leader.prob - vm.runner.prob)}`;
+  }
+  return text ? h('div', { class: 'cue' }, h('span', { class: 'cue-text' }, text)) : null;
+}
+
+/** "Confidence 62.5%" directly under the probability bars, set like a bar label (label left, value right). */
+function confidenceLine(vm) {
+  const c = vm.conf;
+  if (!c) return null;
+  const about = tip(`${CONF_TIP[c.method] || CONF_TIP.chance_top} ${CONF_TIP_TAIL}`, 'About confidence');
+  const line = h('p', { class: `conf-line${vm.binary ? ' conf-line--flush' : ''}` });
+  if (!vm.binary) line.append(h('span', { class: 'conf-gap', 'aria-hidden': 'true' }));
+  const qual = h('span', { class: 'conf-method' }, ` (${CONF_QUAL[c.method] || c.method})`);
+  line.append(h('span', { class: 'conf-label' }, 'Confidence', qual, about));
+  line.append(h('span', { class: 'conf-val', title: `${c.method} = ${fixed(c.value, 5)}${c.k ? ` (K = ${c.k})` : ''}` }, c.display));
+  return line;
+}
+
+function toolbarView(vm) {
+  const bar = h('div', { class: 'list-toolbar' });
+  if (vm.mode === 'open') bar.append(displayControl());
+  else if (vm.named.length > 1) bar.append(sortControl());
+  return bar;
+}
+
+function sortControl() {
+  const seg = (value, text) => {
+    const r = h('input', { type: 'radio', class: 'seg-radio', name: 'sort-order', value });
+    r.checked = S.prefs.sort === value;
+    r.addEventListener('change', () => {
+      if (!r.checked) return;
+      S.prefs.sort = value;
+      prefSet('sort', value);
+      renderProbList(false);
+    });
+    return h('label', { class: 'seg' }, r, h('span', null, text));
+  };
+  return h('div', { class: 'sort-wrap' },
+    h('span', { class: 'toolbar-label', id: 'sort-label' }, 'Sort:'),
+    h('div', { class: 'segmented segmented--sm', role: 'radiogroup', 'aria-labelledby': 'sort-label' },
+      seg('prob', 'Probability'), seg('input', 'Your order')));
+}
+
+function displayControl() {
+  const L = S.cfg.limits;
+  const maxK = Math.max(1, Math.min(25, Number(L.max_candidates) || 25));
+  const segs = {};
+  const radios = {};
+  const selectRule = (value) => {
+    if (S.prefs.openRule === value) return;
+    S.prefs.openRule = value;
+    prefSet('openRule', value);
+    for (const [k, s] of Object.entries(segs)) s.classList.toggle('is-on', k === value);
+    for (const [k, r] of Object.entries(radios)) r.checked = k === value;
+  };
+  const setRule = (value) => { selectRule(value); renderProbList(false); };
+  const make = (value, label, input, suffix) => {
+    const radio = h('input', { type: 'radio', class: 'seg-radio', name: 'disp-rule', value });
+    radio.checked = S.prefs.openRule === value;
+    radios[value] = radio;
+    const seg = h('div', { class: `disp-seg${S.prefs.openRule === value ? ' is-on' : ''}` },
+      h('label', { class: 'disp-label' }, radio, h('span', null, label)), input,
+      suffix ? h('span', { class: 'disp-suffix', 'aria-hidden': 'true' }, suffix) : null);
+    radio.addEventListener('change', () => { if (radio.checked) setRule(value); });
+    input.addEventListener('focus', () => { if (S.prefs.openRule !== value) setRule(value); });
+    segs[value] = seg;
+    return seg;
+  };
+  const kInput = h('input', { type: 'number', class: 'disp-num', min: 1, max: maxK, step: 1, inputmode: 'numeric', 'aria-label': 'Number of top candidates to show' });
+  kInput.value = String(S.prefs.topK);
+  kInput.addEventListener('input', () => {
+    const v = Number(kInput.value);
+    if (Number.isInteger(v) && v >= 1 && v <= maxK) { selectRule('top_k'); S.prefs.topK = v; prefSet('topK', v); renderProbList(false); }
+  });
+  kInput.addEventListener('change', () => {
+    const v = Number(kInput.value);
+    const k = Number.isFinite(v) ? clamp(Math.round(v), 1, maxK) : S.prefs.topK;
+    kInput.value = String(k);
+    selectRule('top_k');
+    S.prefs.topK = k;
+    prefSet('topK', k);
+    renderProbList(false);
+  });
+  const cInput = h('input', { type: 'number', class: 'disp-num', min: 0.5, max: 20, step: 0.5, inputmode: 'decimal', 'aria-label': 'Minimum probability to show, in percent' });
+  cInput.value = String(S.prefs.cutoffPct);
+  cInput.addEventListener('input', () => {
+    const v = Number(cInput.value);
+    if (Number.isFinite(v) && v >= 0.5 && v <= 20) { selectRule('cutoff'); S.prefs.cutoffPct = Math.round(v * 2) / 2; prefSet('cutoff', S.prefs.cutoffPct); renderProbList(false); }
+  });
+  cInput.addEventListener('change', () => {
+    const v = Number(cInput.value);
+    const c = Number.isFinite(v) ? clamp(Math.round(v * 2) / 2, 0.5, 20) : S.prefs.cutoffPct;
+    cInput.value = String(c);
+    selectRule('cutoff');
+    S.prefs.cutoffPct = c;
+    prefSet('cutoff', c);
+    renderProbList(false);
+  });
+  for (const inp of [kInput, cInput]) {
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.dispatchEvent(new Event('change')); } });
+  }
+  return h('div', { class: 'disp', role: 'radiogroup', 'aria-label': 'Which candidates to show' },
+    make('top_k', 'Top', kInput), make('cutoff', 'At least', cInput, '%'));
+}
+
+function splitOpen(namedSorted) {
+  if (S.prefs.openRule === 'top_k') {
+    const k = clamp(Number(S.prefs.topK) || 5, 1, 25);
+    return { shown: namedSorted.slice(0, k), hidden: namedSorted.slice(k) };
+  }
+  const cut = (Number(S.prefs.cutoffPct) || 2) / 100;
+  let shown = namedSorted.filter((o) => o.prob >= cut - 1e-12);
+  if (!shown.length && namedSorted.length) shown = [namedSorted[0]];
+  const set = new Set(shown);
+  return { shown, hidden: namedSorted.filter((o) => !set.has(o)) };
+}
+
+function renderProbList(animate = false) {
+  const v = S.view;
+  if (!v) return;
+  const { vm, listHost } = v;
+  const focusedMore = document.activeElement && document.activeElement.classList.contains('more-btn');
+  listHost.replaceChildren();
+  const ol = h('ol', { class: `prob-list${animate ? '' : ' no-anim'}`, 'aria-label': vm.mode === 'open' ? 'Candidates by probability' : 'Options' });
+  const displays = [];
+  const fills = [];
+  let i = 0;
+  const addRow = (o) => {
+    const { li, fill } = probRow(o, vm, i);
+    i += 1;
+    ol.append(li);
+    fills.push([fill, o.prob]);
+    displays.push(o.display);
+  };
+  let moreBtn = null;
+  if (vm.mode === 'open') {
+    const { shown, hidden } = splitOpen(vm.namedSorted);
+    shown.forEach(addRow);
+    if (hidden.length) {
+      const sum = hidden.reduce((a, o) => a + o.prob, 0);
+      const sumDisp = fmtPct(sum);
+      const exp = S.showHidden;
+      const noun = plural(hidden.length, 'candidate', 'candidates');
+      moreBtn = h('button', {
+        type: 'button', class: 'more-btn', 'aria-expanded': String(exp),
+        'aria-label': `${hidden.length} more ${noun}, ${pctSpeech(sumDisp)} combined, ${exp ? 'hide' : 'show'}`,
+      }, icon(exp ? 'minus' : 'plus'), h('span', null, `${hidden.length} more ${noun}`), h('span', { class: 'more-sum' }, `${sumDisp} combined`));
+      moreBtn.addEventListener('click', () => { S.showHidden = !S.showHidden; renderProbList(false); });
+      ol.append(h('li', { class: 'prob-more' }, moreBtn));
+      if (exp) hidden.forEach(addRow);
+      else displays.push(sumDisp);
+    }
+    if (vm.se) addRow(vm.se);
+  } else {
+    const order = S.prefs.sort === 'input' ? [...vm.named].sort((a, b) => a.idx - b.idx) : vm.namedSorted;
+    order.forEach(addRow);
+    if (vm.se) addRow(vm.se);
+  }
+  listHost.append(ol);
+  const line = confidenceLine(vm); // directly under the bars
+  if (line) listHost.append(line);
+  if (needsRoundingNote(displays)) listHost.append(h('p', { class: 'round-note' }, 'Shown values may not sum to 100% because of rounding.'));
+  const apply = () => { for (const [f, p] of fills) setBarWidth(f, p); };
+  if (animate && !reducedMotion()) requestAnimationFrame(() => requestAnimationFrame(apply));
+  else apply();
+  if (focusedMore && moreBtn) moreBtn.focus();
+}
+
+function setBarWidth(fill, p) {
+  fill.style.width = p > 0 ? `max(2px, ${(Math.min(1, p) * 100).toFixed(4)}%)` : '0px';
+}
+
+function probRow(o, vm, i) {
+  const top = o === vm.leader;
+  const li = h('li', { class: `prob-row${top ? ' is-top' : ''}${o.se ? ' is-else' : ''}` });
+  li.setAttribute('aria-description', `p equals ${fixed(o.prob, 4)}`);
+  li.append(h('span', { class: 'sr-only' }, `${o.key}, ${o.text}, ${pctSpeech(o.display)}`));
+  li.append(h('span', { class: 'prob-letter', 'aria-hidden': 'true' }, o.key));
+  const text = h('span', { class: 'prob-text' }, h('span', { 'aria-hidden': 'true' }, o.text));
+  if (o.se) text.append(tip('Probability that the answer is none of the candidates above.', 'About Something else'));
+  li.append(text);
+  const val = h('span', { class: 'prob-val', 'aria-hidden': 'true', title: `p = ${fixed(o.prob, 5)}` }, o.display);
+  if (vm.calibrated && S.showRaw) val.append(h('span', { class: 'prob-raw', title: `raw p = ${fixed(o.raw, 5)}` }, `raw ${fmtPct(o.raw)}`));
+  li.append(val);
+  const fill = h('span', { class: 'bar-fill' });
+  fill.style.setProperty('--i', String(i));
+  li.append(h('span', { class: 'bar', 'aria-hidden': 'true' }, fill));
+  return { li, fill };
+}
+
+function footnoteView(vm, d) {
+  const out = [];
+  const p = d.protocol || {};
+  const parts = [];
+  parts.push('Answer-probability readout');
+  parts.push(p.thinking ? 'thinking on' : 'thinking off');
+  const massOk = d.mass != null && Number.isFinite(Number(d.mass));
+  if (massOk) parts.push(`letter-token mass ${(Number(d.mass) * 100).toFixed(1)}%`);
+  if (vm.calibrated) {
+    const link = button(S.showRaw ? 'Hide raw' : 'Show raw', 'inline-link', () => { S.showRaw = !S.showRaw; renderProbs(); });
+    parts.push(h('span', null, `calibrated (${vm.method}) `, link));
+  } else {
+    parts.push(`calibration: ${vm.method}`);
+  }
+  if (p.prompt_variant === 'same_prompt_rationale') {
+    parts.push(h('span', { class: 'foot-warn' }, h('span', { class: 'warn-dot', 'aria-hidden': 'true' }), 'modified prompt (same-prompt rationale)'));
+  }
+  const foot = h('p', { class: 'footnote' });
+  parts.forEach((part, idx) => {
+    if (idx) foot.append(h('span', { class: 'sep', 'aria-hidden': 'true' }, '·'));
+    foot.append(part instanceof Node ? part : document.createTextNode(part));
+  });
+  if (isMockRun(S.run) || d.backend === 'mock') foot.append(' ', h('span', { class: 'mock-chip' }, 'Mock data: numbers are not from a model'));
+  out.push(foot);
+
+  const warnAt = num(S.cfg.display.mass_warn ?? 0.9);
+  if (massOk && Number(d.mass) < warnAt) {
+    out.push(h('p', { class: 'note note--warn' }, icon('alert-triangle', 'icon--sm'),
+      h('span', null, `Only ${Math.round(Number(d.mass) * 100)}% of the model’s next-token probability fell on the option letters; the probabilities shown are renormalized over the options.`)));
+  }
+  out.push(detailsView(vm, d));
+  return out;
+}
+
+function detailsView(vm, d) {
+  const p = d.protocol || {};
+  const cp = S.cfg.protocol || {};
+  const kv = h('dl', { class: 'kv' });
+  const add = (k, v, mono = true) => {
+    if (v == null || v === '') return;
+    kv.append(h('dt', null, k), h('dd', { class: mono ? 'mono' : null }, String(v)));
+  };
+  add('Model', isMockRun(S.run) ? `${modelName()} (mock backend)` : modelName(), false);
+  add('Readout', `answer probability · ${p.thinking ? 'thinking on' : 'thinking off'}`, false);
+  add('Prompt variant', p.prompt_variant);
+  add('Letter mass', d.mass != null ? fixed(d.mass, 5) : null);
+  add('Normalized entropy', d.uncertainty && d.uncertainty.norm_entropy != null ? fixed(d.uncertainty.norm_entropy, 3) : null);
+  if (vm.conf) {
+    const c = vm.conf;
+    add('Confidence', [fixed(c.value, 5), `${CONF_METHOD[c.method] || c.method} (confidence.method: ${c.method})`,
+      c.k ? `K = ${c.k}` : null, c.pMax != null ? `p max = ${fixed(c.pMax, 5)}` : null].filter(Boolean).join(' · '), false);
+  }
+  if (vm.mode === 'open') {
+    add('Candidate prompt', (S.run.candidates && S.run.candidates.prompt_version) || cp.candidate_prompt_version);
+    const c = S.run.candidates;
+    if (c) add('Candidates', `${c.generated ?? '—'} generated · ${c.dropped_duplicates ?? 0} merged · ${c.dropped_reserved ?? 0} reserved dropped${c.dropped_off_topic ? ` · ${c.dropped_off_topic} off-topic dropped` : ''}`, false);
+  }
+  add('Rationale', `${rationaleModeLabel((S.cfg.rationale || {}).mode)}${cp.rationale_prompt_version ? ` · ${cp.rationale_prompt_version}` : ''}`, false);
+  add('Calibration', `${vm.method}${vm.calibrated ? '' : ' (raw = calibrated)'}`, false);
+  add('Run', [d.run_id, d.timing_ms != null ? `${fmtInt(d.timing_ms)} ms` : null].filter(Boolean).join(' · '));
+
+  const table = h('table', { class: 'num-table' },
+    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Key'), h('th', { scope: 'col' }, 'Option'),
+      h('th', { scope: 'col', class: 'num' }, 'Calibrated p'), h('th', { scope: 'col', class: 'num' }, 'Raw p'))));
+  const tb = h('tbody');
+  for (const o of vm.opts) {
+    tb.append(h('tr', null, h('td', { class: 'mono' }, o.key), h('td', { class: 'txt' }, o.text),
+      h('td', { class: 'num' }, fixed(o.prob, 5)), h('td', { class: 'num' }, fixed(o.raw, 5))));
+  }
+  table.append(tb);
+  return h('details', { class: 'details' },
+    h('summary', null, icon('chevron'), 'Details'),
+    h('div', { class: 'details-body' }, kv, h('div', { class: 'table-wrap' }, table)));
+}
+
+function editAsOptions() {
+  const d = S.run && S.run.decide;
+  if (!d || !Array.isArray(d.options)) return;
+  const L = S.cfg.limits;
+  const named = d.options.filter((o) => !o.something_else).map((o) => String(o.text ?? '')).slice(0, L.max_options);
+  while (named.length < 2) named.push('');
+  S.options = named;
+  setMode('given');
+  renderOptionRows();
+  expandForm();
+  const first = E.optionRows.querySelector('input');
+  if (first) first.focus();
+}
+
+// ----- Rationale -----
+function renderRationaleMetaIdle() {
+  if (!S.run && E.ratMeta) E.ratMeta.textContent = '';
+}
+
+function rationaleMeta(r) {
+  const mode = (r.data && r.data.mode) || (S.cfg.rationale && S.cfg.rationale.mode);
+  const ml = rationaleModeLabel(mode);
+  if (r.state === 'ok' && r.data && Number.isFinite(Number(r.data.words))) {
+    return `${r.data.words} ${plural(Number(r.data.words), 'word', 'words')} · ${ml}`;
+  }
+  return ml === 'off' ? '' : ml;
+}
+
+function stateLine(iconName, text, danger = false) {
+  return h('p', { class: 'state-line' }, icon(iconName, danger ? 'icon--danger' : ''), h('span', null, text));
+}
+
+function renderRationale() {
+  const run = S.run;
+  const body = E.ratBody;
+  body.replaceChildren();
+  E.ratSection.hidden = !run || run.probs.state === 'error';
+  if (!run) { E.ratMeta.textContent = ''; return; }
+  let r = run.rationale;
+  if (run.probs.state === 'loading') r = { state: 'loading' };
+  if (run.probs.state === 'stopped') r = { state: 'stopped' };
+  body.setAttribute('aria-busy', r.state === 'loading' ? 'true' : 'false');
+  E.ratMeta.textContent = rationaleMeta(r);
+  // Each "Try again" samples with a new seed (attempt n); after MAX_RATIONALE_ATTEMPT retries it is no longer offered.
+  const canRetry = run.ratAttempt < MAX_RATIONALE_ATTEMPT;
+  const retry = () => (canRetry ? button('Try again', 'btn btn--outline btn--sm', () => startRationale(run, { retry: true })) : null);
+
+  switch (r.state) {
+    case 'loading':
+      body.append(h('p', { class: 'sr-only' }, 'Writing rationale…'),
+        h('div', { class: 'sk-lines', 'aria-hidden': 'true' }, h('span', { class: 'sk sk-line' }), h('span', { class: 'sk sk-line' }), h('span', { class: 'sk sk-line' })));
+      return;
+    case 'ok':
+      body.append(rationaleOk(r.data || {}));
+      return;
+    case 'withheld':
+      body.append(stateLine('info', 'The rationale stated numeric probabilities throughout and was withheld (rationale.include_numbers: false). The probabilities above are unaffected.'),
+        h('div', { class: 'state-actions' }, retry()));
+      return;
+    case 'off':
+      body.append(stateLine('info', 'Rationale is turned off in the configuration (rationale.mode: off).'));
+      return;
+    case 'unparsable':
+      body.append(stateLine('alert-triangle', 'The model did not return a rationale in the expected format.', true),
+        h('div', { class: 'state-actions' }, retry()));
+      return;
+    case 'token':
+      body.append(stateLine('alert-triangle', (r.error && r.error.info.message) || FIXED[r.error && r.error.code] || FIXED.bad_token),
+        h('div', { class: 'state-actions' }, button('Re-run', 'btn btn--outline btn--sm', submit)));
+      return;
+    case 'stopped':
+      body.append(h('p', { class: 'stopped-line' }, 'Stopped.'));
+      return;
+    case 'idle':
+      return;
+    default: {
+      const code = (r.data && r.data.code) || (r.error && r.error.code) || 'error';
+      const codeText = RAT_CODE_TEXT[code] || (code === 'studio_unreachable' ? "Decision Studio's server unreachable" : 'error');
+      body.append(stateLine('alert-triangle', `The rationale could not be generated (${codeText}). The probabilities above are unaffected.`, true),
+        h('div', { class: 'state-actions' }, retry()));
+    }
+  }
+}
+
+function cpIndexMapper(text) {
+  if (!/[\uD800-\uDFFF]/.test(text)) return (i) => i;
+  const map = [0];
+  let u = 0;
+  for (const ch of text) { u += ch.length; map.push(u); }
+  return (i) => map[clamp(i, 0, map.length - 1)];
+}
+
+function rationaleParagraphs(text, spans) {
+  const toU16 = cpIndexMapper(text);
+  const marks = (Array.isArray(spans) ? spans : [])
+    .filter((s) => Array.isArray(s) && s.length === 2 && Number.isFinite(s[0]) && Number.isFinite(s[1]) && s[1] > s[0])
+    .map(([a, b]) => [toU16(a), toU16(b)])
+    .sort((a, b) => a[0] - b[0]);
+  const paras = [];
+  const re = /\n\s*\n/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(text))) { paras.push([last, m.index]); last = m.index + m[0].length; }
+  paras.push([last, text.length]);
+  return paras.filter(([a, b]) => text.slice(a, b).trim()).map(([a, b]) => {
+    const p = h('p');
+    let pos = a;
+    for (const [s, e] of marks) {
+      const ss = Math.max(s, a);
+      const ee = Math.min(e, b);
+      if (ee <= ss || ss < pos) continue;
+      if (ss > pos) p.append(text.slice(pos, ss));
+      p.append(h('mark', { class: 'flagged' }, text.slice(ss, ee)));
+      pos = ee;
+    }
+    if (pos < b) p.append(text.slice(pos, b));
+    return p;
+  });
+}
+
+function rationaleOk(d) {
+  const text = String(d.text || '');
+  const nums = d.numbers || {};
+  const spans = nums.policy === 'flag' ? nums.spans : [];
+  const wrap = h('div', { class: 'enter' });
+  const box = h('div', { class: 'rationale-text' });
+  const paras = rationaleParagraphs(text, spans);
+  if (d.truncated && paras.length && !text.trimEnd().endsWith('…')) paras[paras.length - 1].append(h('span', { class: 'ellipsis' }, ' …'));
+  if (isMockRun(S.run) && paras.length) paras[paras.length - 1].append(h('span', { class: 'pill-inline', title: 'Mock text: not written by a model' }, 'MOCK'));
+  box.append(...paras);
+  wrap.append(box);
+
+  const notes = h('div', { class: 'rat-notes' });
+  const removed = Number(nums.removed) || 0;
+  if (removed > 0) {
+    notes.append(h('p', { class: 'note' }, removed === 1
+      ? '1 sentence that stated a numeric probability was removed; the probabilities are shown above.'
+      : `${removed} sentences that stated numeric probabilities were removed; the probabilities are shown above.`));
+  }
+  if (nums.policy === 'flag' && Array.isArray(nums.spans) && nums.spans.length) {
+    notes.append(h('p', { class: 'note warn-text' }, 'Contains a numeric probability.'));
+  }
+  const offTopic = Number(d.off_topic_removed) || 0;
+  if (offTopic > 0) {
+    notes.append(h('p', { class: 'note' }, offTopic === 1
+      ? '1 off-topic sentence was removed.'
+      : `${offTopic} off-topic sentences were removed.`));
+  }
+  if (d.truncated) notes.append(h('p', { class: 'note' }, `Cut at the ${d.max_tokens || S.cfg.rationale.max_tokens || 200}-token limit.`));
+  if (d.mode === 'same_prompt') {
+    notes.append(h('p', { class: 'note' }, 'Same-prompt mode: these probabilities come from a prompt that also asks for this rationale, so they can differ slightly from the evaluated protocol.'));
+  }
+  if (notes.childElementCount) wrap.append(notes);
+  return wrap;
+}
+
+// ----- Further Testing Suggestions -----
+function testsMeta(t) {
+  const src = t.data && t.data.source;
+  const meta = t.data && t.data.meta;
+  if (src === 'mock') return 'VOI · mock';
+  if (meta && meta.engine) return `VOI · ${meta.engine}${meta.voi_version ? ` ${meta.voi_version}` : ''}`;
+  if (src) return `VOI · ${src}`;
+  const ep = S.cfg.voi && S.cfg.voi.entry_point;
+  return ep ? `VOI · ${ep}` : '';
+}
+
+function renderTesting() {
+  const run = S.run;
+  const body = E.testsBody;
+  body.replaceChildren();
+  E.testsSection.hidden = !run || run.probs.state === 'error';
+  if (!run) { E.testsMeta.textContent = ''; return; }
+  let t = run.testing;
+  if (run.probs.state === 'loading') t = { state: 'loading' };
+  if (run.probs.state === 'stopped') t = { state: 'stopped' };
+  body.setAttribute('aria-busy', t.state === 'loading' ? 'true' : 'false');
+  E.testsMeta.textContent = testsMeta(t);
+  const d = t.data || {};
+  const voiCfg = S.cfg.voi || {};
+  const retry = () => button('Try again', 'btn btn--outline btn--sm', () => startTesting(run, !!t.override || !!(d.gate && d.gate.overridden)));
+  const unaffected = 'The probabilities and rationale above are unaffected.';
+
+  if (t.state === 'unavailable' && d.reason === 'budget_exceeded') t = { ...t, state: 'error' };
+
+  switch (t.state) {
+    case 'loading': {
+      body.append(h('p', { class: 'sr-only' }, 'Checking tests…'));
+      // same header, tracks and insets as suggestionsView, so nothing moves when the rows arrive
+      const sk = h('div', { class: 'sugg', 'aria-hidden': 'true' },
+        h('div', { class: 'sugg-head' }, h('span', { class: 'sugg-head-gap' }), h('span', null, 'Suggestion'),
+          h('span', { class: 'sugg-head-val' }, 'Value')));
+      for (let i = 0; i < 3; i += 1) {
+        sk.append(h('div', { class: 'sk-test' }, h('span', { class: 'sk sk-title' }), h('span', { class: 'sk sk-pill' }),
+          h('span', { class: 'sk sk-t1' })));
+      }
+      body.append(sk);
+      return;
+    }
+    case 'ok': {
+      const items = Array.isArray(d.items) ? d.items : [];
+      if (!items.length) { body.append(stateLine('check-circle', 'The value-of-information system found no test likely to change the probabilities above.')); return; }
+      body.append(suggestionsView(items, run));
+      const notes = [...new Set(items.filter((it) => it && it.numbers_withheld === true).map(withheldNote))];
+      for (const n of notes) body.append(h('p', { class: 'note' }, n));
+      const dropped = Number(d.dropped) || 0;
+      if (dropped > 0) {
+        body.append(h('p', { class: 'note' }, `${dropped} ${plural(dropped, 'suggestion was', 'suggestions were')} omitted because ${plural(dropped, 'it was', 'they were')} incomplete or off-topic.`));
+      }
+      if (d.gate && d.gate.overridden) body.append(h('p', { class: 'note' }, 'Shown on request; the model’s leading answer is above the threshold.'));
+      return;
+    }
+    case 'gated': {
+      const g = d.gate || {};
+      body.append(stateLine('check-circle', `No further testing is suggested by the model: its leading answer has ${fmtPct(g.top_named_prob)} probability (threshold ${fmtPct(g.threshold ?? voiCfg.gate_top_prob)}).`));
+      if (voiCfg.allow_override !== false) {
+        body.append(h('div', { class: 'state-actions' }, button('Show suggestions anyway', 'btn btn--outline btn--sm', () => startTesting(run, true))));
+      }
+      return;
+    }
+    case 'empty':
+      // an engine run is "empty" only when nothing was evaluated (no_candidates / not_triggered: candidate generation
+      // failed or timed out, or every candidate was dropped), so it never gets the reassuring wording, whatever
+      // meta.reassurance_validated says (the engine carries no reassurance for an unevaluated case)
+      if (d.meta && d.meta.engine) {
+        body.append(stateLine('info', `The value-of-information system could not evaluate any test for this case. ${unaffected}`));
+      } else {
+        body.append(stateLine('check-circle', 'The value-of-information system found no test likely to change the probabilities above.'));
+      }
+      return;
+    case 'unavailable':
+      body.append(h('div', { class: 'panel' },
+        h('p', { class: 'panel-title' }, 'Value-of-information system not available'),
+        h('p', null, VOI_REASON[d.reason] || 'The value-of-information system could not be used in this build.'),
+        h('p', { class: 'panel-foot' }, unaffected)));
+      return;
+    case 'timeout':
+      body.append(stateLine('clock', `The value-of-information system did not answer within ${voiCfg.timeout_s ?? 45} s. ${unaffected}`, true),
+        h('div', { class: 'state-actions' }, retry()));
+      return;
+    case 'token':
+      body.append(stateLine('alert-triangle', (t.error && t.error.info.message) || FIXED[t.error && t.error.code] || FIXED.bad_token),
+        h('div', { class: 'state-actions' }, button('Re-run', 'btn btn--outline btn--sm', submit)));
+      return;
+    case 'stopped':
+      body.append(h('p', { class: 'stopped-line' }, 'Stopped.'));
+      return;
+    case 'idle':
+      return;
+    default: {
+      let why = d.error_class || 'error';
+      if (d.reason === 'budget_exceeded') why = `it exceeded its ${voiCfg.max_model_calls ?? 40} model-call budget`;
+      body.append(stateLine('alert-triangle', `The value-of-information system failed (${why}). ${unaffected}`, true),
+        h('div', { class: 'state-actions' }, retry()));
+    }
+  }
+}
+
+function fmtUncertainty(u, unit) {
+  if (u == null || !Number.isFinite(Number(u))) return '—';
+  const v = Number(u);
+  if (unit === 'unknown') return `${v.toFixed(2)} (units not stated)`;
+  if (unit === 'bits' || unit === 'nats') return `${v.toFixed(2)} ${unit}`;
+  return fmtPct(v);
+}
+
+function valueBands() {
+  const vb = S.cfg.voi && S.cfg.voi.value_bands;
+  return vb && vb.high && vb.medium ? vb : DEFAULT_CONFIG.voi.value_bands;
+}
+
+function valueTipText() {
+  const { high, medium } = valueBands();
+  return 'How much this test’s result could change the probabilities above. '
+    + `High: at least a ${fmtPct(high.p_top_changes)} chance the leading answer changes, or at least ${fmtPct(high.uncertainty_reduction)} of the uncertainty removed. `
+    + `Medium: at least ${fmtPct(medium.p_top_changes)} or ${fmtPct(medium.uncertainty_reduction)}. Low: less. `
+    + 'Provisional thresholds; a rating stated by the value-of-information system is used as given.';
+}
+
+/** Further Testing Suggestions as a two-column list: suggestion on the left, a Value pill (word + 3-dot level)
+ *  on the right. The server lists rows High -> Low. Each row is a button (aria-expanded) that opens the possible
+ *  results and how each would move the leading answer. No table, no grid lines. */
+function suggestionsView(items, run) {
+  const d = run.decide || {};
+  const texts = new Map((Array.isArray(d.options) ? d.options : []).map((o) => [o.key, String(o.text ?? '')]));
+  const head = h('div', { class: 'sugg-head' },
+    h('span', { class: 'sugg-head-gap', 'aria-hidden': 'true' }),
+    h('span', { 'aria-hidden': 'true' }, 'Suggestion'),
+    h('span', { class: 'sugg-head-val' }, h('span', { 'aria-hidden': 'true' }, 'Value'), tip(valueTipText(), 'About the value rating')));
+  const ol = h('ol', { class: 'sugg-list', 'aria-label': 'Testing suggestions, highest value first' });
+  items.forEach((it, i) => ol.append(suggestionRow(it, i, run, texts)));
+  return h('div', { class: 'sugg enter' }, head, ol);
+}
+
+function valuePill(band, id) {
+  const bv = bandView(band);
+  const dots = h('span', { class: 'vdots', 'aria-hidden': 'true' });
+  for (let j = 0; j < 3; j += 1) dots.append(h('span', { class: `vdot${j < bv.dots ? ' is-on' : ''}` }));
+  return h('span', { class: `vpill vpill--${bv.key}`, id },
+    h('span', { class: 'sr-only' }, 'Value: '), dots, h('span', { class: 'vpill-text' }, bv.label));
+}
+
+function suggestionRow(it, i, run, texts) {
+  const uid = `sg-${run.seq}-${i}`;
+  const t = run.testing;
+  const open = t.open instanceof Set && t.open.has(i);
+  const name = h('span', { class: 'sugg-name', id: `${uid}-n` }, String(it.test ?? ''));
+  const why = it.why ? h('span', { class: 'sugg-why', id: `${uid}-w` }, String(it.why)) : null;
+  const btn = h('button', {
+    type: 'button', class: 'sugg-btn', 'aria-expanded': String(open), 'aria-controls': `${uid}-p`,
+    'aria-labelledby': `${uid}-n ${uid}-v`, 'aria-describedby': why ? `${uid}-w` : null,
+  },
+  h('span', { class: 'sugg-chev', 'aria-hidden': 'true' }, icon('chevron')),
+  h('span', { class: 'sugg-text' }, name, why),
+  valuePill(it.value && it.value.band, `${uid}-v`));
+  const panel = suggestionPanel(it, texts, `${uid}-p`);
+  panel.hidden = !open;
+  const li = h('li', { class: `sugg-row${open ? ' is-open' : ''}` }, btn, panel);
+  btn.addEventListener('click', () => {
+    const now = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(now));
+    panel.hidden = !now;
+    li.classList.toggle('is-open', now);
+    if (!(t.open instanceof Set)) t.open = new Set();
+    if (now) t.open.add(i); else t.open.delete(i);
+  });
+  return li;
+}
+
+/** How one result would move the leading answer: "Leading answer holds · 62% → 81%" or
+ *  "“Pulmonary embolism” would lead (46%) · current leader 62% → 21%". Null when the VOI system gave no
+ *  if-result distribution. */
+function shiftView(sh, texts) {
+  if (!sh || !sh.leader_key) return null;
+  const name = (k) => texts.get(k) || k;
+  const move = h('span', { class: 'res-move' }, fmtPct(num(sh.leader_before)),
+    h('span', { 'aria-hidden': 'true' }, ' → '), h('span', { class: 'sr-only' }, ' to '), fmtPct(num(sh.leader_after)));
+  const main = sh.changes_leader
+    ? h('span', { class: 'res-main is-change' }, `“${name(sh.top_after_key)}” would lead (${fmtPct(num(sh.top_after_prob))})`)
+    : h('span', { class: 'res-main' }, 'Leading answer holds');
+  const sub = h('span', { class: 'res-sub' }, h('span', { 'aria-hidden': 'true' }, ' · '), h('span', { class: 'sr-only' }, ', '),
+    sh.changes_leader ? 'current leader ' : '', move);
+  return h('span', { class: 'res-shift', title: `Leading answer now: ${name(sh.leader_key)}` }, main, sub);
+}
+
+const WITHHELD_NOTE = 'Numeric chances are withheld until the value-of-information forecasts are validated.';
+const WITHHELD_REASSURANCE_NOTE = 'Numeric chances are shown only for the recommended tests until the value-of-information reassurance statements are validated.';
+
+// which validation gate withheld a row's numbers (the engine binding's withheld_reason); the forecasts gate otherwise
+function withheldNote(it) {
+  return it && it.withheld_reason === 'reassurance_not_validated' ? WITHHELD_REASSURANCE_NOTE : WITHHELD_NOTE;
+}
+
+function valueNote(v, ei, withheld) {
+  if (!v || !v.band) return 'Not rated: the value-of-information system reported no comparable impact figures.';
+  const label = bandView(v.band).label;
+  if (v.source === 'voi') return `Rated ${label} by the value-of-information system.`;
+  if (withheld) {
+    const basis = Array.isArray(v.basis) ? v.basis : [];
+    const what = [];
+    if (basis.includes('p_top_changes')) what.push('the chance the leading answer changes');
+    if (basis.includes('uncertainty_reduction')) what.push('the uncertainty removed');
+    if (v.band === 'low') return 'Rated Low from the value-of-information metrics: under the Medium thresholds.';
+    return what.length ? `Rated ${label} from the value-of-information metrics: ${what.join(' and ')} reached the ${label} threshold.`
+      : `Rated ${label} from the value-of-information metrics.`;
+  }
+  const vb = valueBands();
+  if (v.band === 'low') {
+    return `Rated Low: under the Medium thresholds (a ${fmtPct(vb.medium.p_top_changes)} chance of changing the leading answer, or ${fmtPct(vb.medium.uncertainty_reduction)} of the uncertainty removed).`;
+  }
+  const rule = vb[v.band] || {};
+  const why = [];
+  const basis = Array.isArray(v.basis) ? v.basis : [];
+  if (basis.includes('p_top_changes')) why.push(`the chance the leading answer changes (${fmtPct(num(ei.p_top_changes))}) is at least ${fmtPct(rule.p_top_changes)}`);
+  if (basis.includes('uncertainty_reduction')) why.push(`the uncertainty removed (${fmtPct(num(ei.uncertainty_reduction))}) is at least ${fmtPct(rule.uncertainty_reduction)}`);
+  return why.length ? `Rated ${label}: ${why.join(', and ')}.` : `Rated ${label}.`;
+}
+
+function suggestionPanel(it, texts, id) {
+  const panel = h('div', { class: 'sugg-panel', id }); // the row's own "why" line unclamps while open
+  const withheld = it.numbers_withheld === true;   // the VOI system's validation gate: labels and band only
+  const pr = (Array.isArray(it.possible_results) ? it.possible_results : []).filter((r) => r && r.result != null);
+  if (pr.length) {
+    panel.append(h('p', { class: 'overline' }, 'Possible results'));
+    const ul = h('ul', { class: 'res-list' });
+    for (const r of pr) {
+      const li = h('li', { class: 'res-item' }, h('span', { class: 'res-name' }, String(r.result)));
+      if (!withheld) li.append(h('span', { class: 'res-prob' }, r.prob == null ? '—' : fmtPct(num(r.prob))));
+      const sh = withheld ? null : shiftView(r.shift, texts);
+      if (sh) li.append(sh);
+      ul.append(li);
+    }
+    panel.append(ul);
+    if (!withheld && it.results_sum_ok === false) panel.append(h('p', { class: 'res-note warn-text' }, 'result probabilities don’t sum to 1'));
+    if (!withheld && pr.some((r) => r.shift)) panel.append(h('p', { class: 'res-note' }, 'If-result values are hypothetical; the probabilities above are unchanged.'));
+  }
+  const ei = it.expected_impact || {};
+  if (withheld) {
+    panel.append(h('p', { class: 'res-note' }, withheldNote(it)));
+    panel.append(h('p', { class: 'res-note' }, valueNote(it.value, ei, true)));
+    if (it.cost_note) panel.append(h('p', { class: 'cost' }, icon('clock', 'icon--sm'), h('span', null, String(it.cost_note))));
+    return panel;
+  }
+  const pTop = ei.p_top_changes;
+  panel.append(h('div', { class: 'impact' },
+    h('span', { class: 'impact-item' }, 'Leading answer changes:', h('b', null, pTop == null ? '—' : fmtPct(pTop)),
+      tip('Chance, before testing, that this test’s result would make a different answer the most likely.', 'About leading answer changes')),
+    h('span', { class: 'impact-item' }, 'Uncertainty reduced:',
+      h('b', { title: ei.uncertainty_raw != null ? `reported as ${ei.uncertainty_raw}` : null }, fmtUncertainty(ei.uncertainty_reduction, ei.uncertainty_unit)),
+      tip('Expected relative reduction in the entropy of the probabilities above.', 'About uncertainty reduced'))));
+  panel.append(h('p', { class: 'res-note' }, valueNote(it.value, ei)));
+  if (it.cost_note) panel.append(h('p', { class: 'cost' }, icon('clock', 'icon--sm'), h('span', null, String(it.cost_note))));
+  return panel;
+}
+
+// ===========================================================================
+// Copy, toasts, global keys
+// ===========================================================================
+async function copyResult() {
+  const run = S.run;
+  if (!run || !run.decide || run.probs.state !== 'ok') return;
+  const vm = probModel(run.decide, run.inputs.mode);
+  const lines = [];
+  lines.push(`Question: ${run.inputs.question}`);
+  lines.push('');
+  const mock = isMockRun(run);
+  lines.push(`Probabilities (${modelLabel(run)}; answer-probability readout, thinking off${mock ? '; MOCK DATA, not from a model' : ''}):`);
+  for (const o of vm.sorted) lines.push(`${o.key}. ${o.text}: ${o.display} (p = ${fixed(o.prob, 4)})`);
+  if (vm.conf) lines.push(`Confidence: ${vm.conf.display} (${CONF_METHOD[vm.conf.method] || vm.conf.method})`);
+  const r = run.rationale;
+  if (r.state === 'ok' && r.data && r.data.text) {
+    lines.push('', 'Rationale (model-generated explanation of the probabilities):', String(r.data.text));
+  }
+  const t = run.testing;
+  if (t.state === 'ok' && t.data && Array.isArray(t.data.items) && t.data.items.length) {
+    lines.push('', 'Further testing suggestions (value):');
+    t.data.items.forEach((it) => {
+      const band = it.value && it.value.band;
+      lines.push(`- ${it.test}: ${bandView(band).label} ${bandDots(band)}`);
+    });
+  }
+  const text = lines.join('\n');
+  let ok = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; }
+  } catch { ok = false; }
+  if (!ok) {
+    const ta = h('textarea', { class: 'sr-only', 'aria-hidden': 'true', tabindex: '-1' });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+  }
+  toast(ok ? 'Copied' : 'Copy failed: the browser blocked clipboard access', { iconName: ok ? 'check-circle' : 'alert-triangle' });
+}
+
+function toast(text, { action = null, onAction = null, duration = 2600, onExpire = null, iconName = null } = {}) {
+  const host = E.toasts;
+  if (S.toastTimer) { clearTimeout(S.toastTimer); S.toastTimer = null; }
+  if (S.toastExpire) { const f = S.toastExpire; S.toastExpire = null; f(); }
+  host.replaceChildren();
+  const t = h('div', { class: 'toast enter', role: 'status' });
+  if (iconName) t.append(icon(iconName));
+  t.append(h('span', null, text));
+  const dismiss = () => {
+    t.classList.add('is-leaving');
+    setTimeout(() => t.remove(), 220);
+  };
+  if (action && onAction) {
+    t.append(button(action, 'toast-action', () => {
+      S.toastExpire = null;
+      if (S.toastTimer) { clearTimeout(S.toastTimer); S.toastTimer = null; }
+      onAction();
+      dismiss();
+    }));
+  }
+  host.append(t);
+  S.toastExpire = onExpire;
+  S.toastTimer = setTimeout(() => {
+    S.toastTimer = null;
+    if (S.toastExpire) { const f = S.toastExpire; S.toastExpire = null; f(); }
+    dismiss();
+  }, duration);
+}
+
+function isTextEntry(t) {
+  if (!t || !t.tagName) return false;
+  if (t.isContentEditable) return true;
+  if (t.tagName === 'TEXTAREA') return true;
+  if (t.tagName === 'INPUT') return !/^(radio|checkbox|button|submit|reset|range|color|file)$/.test(t.type);
+  return false;
+}
+
+function bindGlobal() {
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+      if (E.sheet.open) return;
+      e.preventDefault();
+      submit(); // a new run aborts the one in flight (startRun), so this also works while follow-ups are pending
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (E.sheet.open) return; // the dialog closes itself
+      if (!E.pop.hidden) { e.preventDefault(); closePopover(true); return; }
+      if (closeTips(true)) { e.preventDefault(); return; }
+      if (!E.replaceConfirm.hidden) { e.preventDefault(); hideReplaceConfirm(); E.presetYesNo.focus(); return; }
+      if (S.running) { e.preventDefault(); stopRun(); }
+      return;
+    }
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTextEntry(e.target)) return;
+    if (e.key === '/') {
+      e.preventDefault();
+      if (E.form.hidden) expandForm();
+      E.case.focus();
+    } else if (e.key === '?') {
+      e.preventDefault();
+      openSheet();
+    }
+  });
+}
+
+// ===========================================================================
+// Start (only in a browser; importing this module in node runs nothing)
+// ===========================================================================
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+  else boot();
+}

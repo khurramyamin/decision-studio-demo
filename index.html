@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Decision Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231E6A73'/%3E%3Crect x='7' y='8.5' width='18' height='3' rx='1.5' fill='%23ffffff'/%3E%3Crect x='7' y='14.5' width='11' height='3' rx='1.5' fill='%23ffffff' fill-opacity='.8'/%3E%3Crect x='7' y='20.5' width='5' height='3' rx='1.5' fill='%23ffffff' fill-opacity='.6'/%3E%3C/svg%3E">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="styles.css?v=308397853106">
+  <script type="module" src="demo-mock.js?v=880049318900"></script>
+  <script type="module" src="app.js?v=316486321839"></script>
+</head>
+<body>
+  <svg id="sprite" class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.75v.01" stroke-width="2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9.5 6.5l5.5 5.5-5.5 5.5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.75"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M6 18l1.4-1.4M16.6 7.4L18 6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A7.5 7.5 0 0 1 9.4 4.5a7.5 7.5 0 1 0 10.1 10.1z"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.25 12.25l2.5 2.5 5-5.25"/></symbol>
+    <symbol id="i-alert-triangle" viewBox="0 0 24 24"><path d="M10.3 4.6L3.2 17a2 2 0 0 0 1.7 3h14.2a2 2 0 0 0 1.7-3L13.7 4.6a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 16.75v.01" stroke-width="2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-sample" viewBox="0 0 24 24"><path d="M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M13.5 3.5V8.5h5"/><path d="M8.75 12.5h6.5M8.75 16h4.5"/></symbol>
+    <symbol id="i-model" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></symbol>
+  </svg>
+
+  <a class="skip-link" id="skip-link" href="#results" hidden>Skip to result</a>
+
+  <header class="site-header" id="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1 class="wordmark">Decision Studio</h1>
+      </div>
+      <div class="header-meta">
+        <span class="model-pill" id="model-pill" title="Model">Proprietary Decision Model v1</span>
+        <span class="status" id="status" data-state="checking" role="status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-text" id="status-text">Checking…</span>
+          <span class="status-short" id="status-short" aria-hidden="true"></span>
+        </span>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="text-btn" id="model-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-popover">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-model"/></svg>
+          <span class="model-btn-label">Model</span>
+        </button>
+        <button type="button" class="icon-btn" id="theme-btn" aria-label="Theme: system. Switch to light.">
+          <svg class="icon" aria-hidden="true" focusable="false"><use id="theme-icon" href="#i-auto"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="help-btn" aria-label="Keyboard shortcuts" aria-haspopup="dialog">?</button>
+      </div>
+
+      <div class="popover" id="model-popover" role="dialog" aria-modal="false" aria-labelledby="model-popover-title" hidden>
+        <div class="popover-head">
+          <p class="popover-title" id="model-popover-title">Model and protocol</p>
+          <button type="button" class="icon-btn" id="model-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>
+          </button>
+        </div>
+        <dl class="prov" id="prov-list"></dl>
+        <div class="popover-foot">
+          <label class="switch" for="keep-open">
+            <span>Keep form open</span>
+            <input type="checkbox" id="keep-open" role="switch">
+          </label>
+          <p class="switch-help">Leave the case form expanded after a result instead of collapsing it to a summary.</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="demo-banner" id="demo-banner" role="note">
+    <p>Live demo. Everything here runs in your browser with a simulated model (demo mode). No data leaves this page.</p>
+  </div>
+
+  <main id="main">
+    <p class="lede">Describe a case and ask a question. The model’s probabilities appear below, followed by a short rationale and testing suggestions.</p>
+    <p class="disclaimer">Research prototype: not for clinical decision-making. Nothing you enter is stored or sent anywhere.</p>
+
+    <form id="case-form" class="case-form" novalidate autocomplete="off" aria-label="Case">
+      <section class="samples" id="samples" aria-label="Fictional sample cases">
+        <div class="samples-callout" id="samples-callout">
+          <p class="samples-title" id="samples-title">New here? Start with a fictional sample</p>
+          <p class="samples-help">Hand-written practice cases, not real patients. One click fills in the case, the question and the answers.</p>
+        </div>
+        <div class="samples-row">
+          <button type="button" class="btn btn--outline btn--sm sample-try" id="sample-btn">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sample"/></svg>
+            <span>Try a fictional sample case</span>
+          </button>
+          <div class="sample-picks" id="sample-picks" role="group" aria-label="Sample scenarios"></div>
+        </div>
+      </section>
+
+      <div class="field" id="field-case">
+        <div class="field-head">
+          <label class="label" for="case">Case</label>
+          <span class="sample-chip" id="sample-chip" hidden>Fictional sample</span>
+          <span class="counter" id="case-counter">0 / 20,000</span>
+        </div>
+        <textarea class="textarea" id="case" name="case" rows="9" autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-describedby="case-help case-error"></textarea>
+        <p class="help" id="case-help">Plain text: history, exam, labs, imaging reports.</p>
+        <p class="field-error" id="case-error" hidden></p>
+      </div>
+
+      <div class="field" id="field-question">
+        <div class="field-head">
+          <label class="label" for="question">Question</label>
+          <span class="counter" id="question-counter" hidden></span>
+        </div>
+        <textarea class="textarea" id="question" name="question" rows="2" autocomplete="off" spellcheck="false" placeholder="e.g. What is the most likely diagnosis?" aria-describedby="question-error"></textarea>
+        <p class="field-error" id="question-error" hidden></p>
+      </div>
+
+      <fieldset class="field" id="field-answers">
+        <legend class="label">Answers</legend>
+        <div class="segmented segmented--mode" role="radiogroup" aria-label="Answer mode">
+          <label class="seg"><input class="seg-radio" type="radio" name="mode" value="given" checked><span>Given options</span></label>
+          <label class="seg"><input class="seg-radio" type="radio" name="mode" value="open"><span>Open differential</span></label>
+        </div>
+
+        <div class="mode-panel" id="given-panel">
+          <div class="chips">
+            <button type="button" class="chip-btn" id="preset-yesno">Yes / No</button>
+            <button type="button" class="chip-btn" id="clear-options">Clear options</button>
+          </div>
+          <div class="confirm" id="replace-confirm" role="group" aria-labelledby="replace-text" hidden>
+            <span class="confirm-text" id="replace-text">Replace options?</span>
+            <button type="button" class="btn btn--primary btn--sm" id="replace-yes">Replace</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="replace-no">Cancel</button>
+          </div>
+          <fieldset class="options-fieldset" aria-describedby="options-error">
+            <legend class="sr-only">Options</legend>
+            <ol class="option-rows" id="option-rows"></ol>
+          </fieldset>
+          <div class="options-foot">
+            <button type="button" class="add-btn" id="add-option">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>
+              <span>Add option</span>
+            </button>
+            <span class="options-count" id="options-count" hidden></span>
+          </div>
+          <p class="field-error" id="options-error" hidden></p>
+        </div>
+
+        <div class="mode-panel" id="open-panel" hidden>
+          <p class="open-desc">The model proposes up to
+            <span class="stepper" id="n-stepper">
+              <button type="button" id="n-dec" aria-label="Fewer candidates"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-minus"/></svg></button>
+              <input type="number" id="n-candidates" min="3" max="25" step="1" value="8" inputmode="numeric" aria-label="Number of candidate answers" aria-describedby="n-error">
+              <button type="button" id="n-inc" aria-label="More candidates"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
+            </span>
+            candidate answers, then scores them together with “Something else”.</p>
+          <p class="help">Near-duplicate candidates are merged.</p>
+          <p class="field-error" id="n-error" hidden></p>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <div class="actions-right">
+          <button type="button" class="btn btn--ghost" id="clear-btn">Clear</button>
+          <button type="button" class="btn btn--primary" id="submit-btn">
+            <span class="spinner" id="submit-spinner" aria-hidden="true" hidden></span>
+            <span id="submit-label">Estimate probabilities</span>
+            <kbd id="submit-kbd" aria-hidden="true">⌘↵</kbd>
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <div class="summary" id="summary" hidden>
+      <p class="summary-case" id="summary-case"></p>
+      <p class="summary-question" id="summary-question"></p>
+      <p class="summary-meta" id="summary-meta"></p>
+      <div class="summary-actions">
+        <button type="button" class="btn btn--ghost btn--sm" id="summary-edit">Edit</button>
+        <button type="button" class="btn btn--outline btn--sm" id="summary-rerun">Re-run</button>
+      </div>
+      <div class="summary-samples" id="summary-samples" role="group" aria-labelledby="summary-samples-label">
+        <p class="summary-samples-label" id="summary-samples-label">Try another fictional sample</p>
+        <div class="sample-picks" id="summary-picks"></div>
+      </div>
+    </div>
+
+    <div class="results" id="results" tabindex="-1" hidden>
+      <div class="stale" id="stale" hidden>
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert-triangle"/></svg>
+        <span>Inputs changed since this result</span>
+        <span aria-hidden="true">·</span>
+        <button type="button" class="link-btn inline-action" id="stale-rerun">Re-run</button>
+      </div>
+
+      <div class="run-rule">
+        <p class="run-meta" id="run-meta"></p>
+        <button type="button" class="icon-btn" id="copy-btn" aria-label="Copy result (question, probabilities, rationale and test names; never the case)" title="Copy result" disabled>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg>
+        </button>
+      </div>
+
+      <div class="banner" id="prob-error" role="alert" hidden></div>
+
+      <section class="block block--probs" id="probs" aria-label="Probabilities"></section>
+
+      <section class="block" id="rationale" aria-labelledby="rationale-h">
+        <div class="section-head">
+          <h2 id="rationale-h">Rationale</h2>
+          <span class="section-meta" id="rationale-meta"></span>
+        </div>
+        <p class="section-label">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>
+          <span>Model-generated explanation of the probabilities above. It can be incomplete or wrong and is not a verified clinical justification.</span>
+        </p>
+        <div class="section-body" id="rationale-body"></div>
+      </section>
+
+      <section class="block" id="tests" aria-labelledby="tests-h">
+        <div class="section-head">
+          <h2 id="tests-h">Further Testing Suggestions</h2>
+          <span class="section-meta" id="tests-meta"></span>
+        </div>
+        <p class="section-label">
+          <span>From the value-of-information system: each test is rated High, Medium or Low by how much its result could change the probabilities above. Select a row to see its possible results.</span>
+        </p>
+        <div class="section-body" id="tests-body"></div>
+      </section>
+    </div>
+
+    <div class="sr-only" id="live" aria-live="polite" aria-relevant="additions text"></div>
+  </main>
+
+  <footer class="site-footer">
+    <p id="footer-protocol">Proprietary Decision Model v1 · answer-probability readout · thinking off · calibration: identity · rationale: separate prompt</p>
+    <p id="footer-local">Demo build: runs entirely in your browser with a simulated model. Nothing you enter is sent anywhere.</p>
+  </footer>
+
+  <dialog class="sheet" id="shortcuts" aria-labelledby="shortcuts-title">
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="shortcuts-title">Keyboard shortcuts</h2>
+      <button type="button" class="icon-btn" id="shortcuts-close" aria-label="Close">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>
+      </button>
+    </div>
+    <dl class="keys">
+      <dt><kbd class="mod-key">⌘</kbd><kbd>↵</kbd></dt><dd>Estimate probabilities</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Stop the run, or close a panel</dd>
+      <dt><kbd>/</kbd></dt><dd>Go to the case</dd>
+      <dt><kbd>?</kbd></dt><dd>Show this sheet</dd>
+      <dt><kbd>↵</kbd></dt><dd>In an option: add an option below</dd>
+      <dt><kbd>⌫</kbd></dt><dd>In an empty option: remove it</dd>
+      <dt><kbd class="alt-key">Alt</kbd><kbd>↑</kbd><kbd>↓</kbd></dt><dd>In an option: move it up or down</dd>
+    </dl>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>
