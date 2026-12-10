@@ -12,7 +12,10 @@
  *
  * Static demo build: DEMO_BUILD (below) is switched on by the demo build, which loads demo-mock.js first; the six
  * API calls are then answered in the browser by that simulated backend and nothing is fetched. Off (the studio's
- * own page), every call goes to the studio server.
+ * own page), every call goes to the studio server. A demo build that ships recorded outputs (demo-recorded.json)
+ * replays the model's real responses for the fictional samples: those runs carry backend 'recorded' and are labelled
+ * "Recorded output of <model>"; every other run is simulated and labelled so (/api/config's demo_recording says a
+ * recording is loaded; without one the demo behaves exactly as before).
  */
 
 // ===========================================================================
@@ -425,6 +428,21 @@ function isMockRun(run) {
   return S.cfg.backend === 'mock';
 }
 
+/** Demo build only: whether a result is a RECORDED output (the model's real response to a fictional sample, replayed
+ *  by demo-mock.js; backend 'recorded'). */
+function isRecordedRun(run) {
+  return !!(run && run.decide && run.decide.backend === 'recorded');
+}
+
+/** Demo build with recorded outputs: what /api/config says about the recording ({model_label, readout,
+ *  recorded_at, samples}), else null (the studio's own page, or a demo build without one: labels as before). */
+function demoRecording(c = S.cfg) {
+  const r = DEMO_BUILD && c ? c.demo_recording : null;
+  return r && typeof r === 'object' ? r : null;
+}
+
+const SIMULATED_LABEL = 'Simulated (demo build cannot run the model)';
+
 /** The model as the page names it: the configured display name and version (display.model_name /
  *  display.model_version via /api/config). The page never learns anything else about the model. */
 function modelName(c = S.cfg) {
@@ -436,8 +454,25 @@ function modelName(c = S.cfg) {
 }
 
 function modelLabel(run = S.run) {
-  if (isMockRun(run)) return 'mock backend';
+  if (isRecordedRun(run)) return `recorded output of ${modelName()}`;
+  if (isMockRun(run)) return demoRecording() ? 'simulated (demo build cannot run the model)' : 'mock backend';
   return modelName();
+}
+
+/** The chip under the probabilities of a recorded run (demo build). Its tooltip describes THIS run: option orders
+ *  averaged only when its own protocol says so (yes / no questions keep the given order). */
+function recordedChip(p = {}) {
+  const r = demoRecording() || {};
+  const bits = ['answer-probability readout', ordersNote(p) || 'options in the given order', 'thinking off'];
+  if (r.recorded_at) bits.push(`recorded ${String(r.recorded_at).slice(0, 10)}`);
+  return h('span', { class: 'rec-chip', title: `The model's real output for this fictional sample (${bits.join('; ')}), replayed in your browser.` },
+    `Recorded output of ${modelName()}`);
+}
+
+/** "option orders averaged (N)" when the shown probabilities average N option orders (protocol.option_orders). */
+function ordersNote(p) {
+  const n = Number(p && p.option_orders);
+  return Number.isInteger(n) && n > 1 ? `option orders averaged (${n})` : null;
 }
 
 function rationaleModeLabel(mode) {
@@ -666,7 +701,9 @@ function applyConfig() {
 
   E.footerLocal.replaceChildren();
   if (DEMO_BUILD) {
-    E.footerLocal.textContent = 'Demo build: runs entirely in your browser with a simulated model. Nothing you enter is sent anywhere.';
+    E.footerLocal.textContent = demoRecording(c)
+      ? `Demo build: the fictional samples show recorded outputs of ${modelName(c)}; anything else is simulated in your browser. Nothing you enter is sent anywhere.`
+      : 'Demo build: runs entirely in your browser with a simulated model. Nothing you enter is sent anywhere.';
   } else {
     // (live server only: not part of the demo build)
   }
@@ -695,6 +732,7 @@ async function checkHealth(force = false) {
 
 /** Re-read /api/config when a response names a different backend than the cached config. */
 function syncBackend(backend) {
+  if (DEMO_BUILD && backend === 'recorded') return; // a replayed recording: the demo backend itself is unchanged
   if (typeof backend === 'string' && backend !== S.cfg.backend) loadConfig().then(() => { renderResults(); });
 }
 
@@ -708,8 +746,9 @@ function renderStatus() {
     if (st === 'mock') {
       // the page's one "Demo" badge (no separate MOCK pill next to the model name)
       state = 'mock'; text = 'Demo';
-      title = DEMO_BUILD ? 'Demo mode: a simulated model runs in your browser; numbers are not from a model.'
-        : 'Demo mode (mock backend): numbers are not from a model.';
+      title = !DEMO_BUILD ? 'Demo mode (mock backend): numbers are not from a model.'
+        : demoRecording() ? `Demo mode: the fictional samples show recorded outputs of ${modelName()}; anything else is simulated in your browser.`
+          : 'Demo mode: a simulated model runs in your browser; numbers are not from a model.';
     } else if (st === 'ok') {
       state = 'ok'; text = 'Connected';
       const bits = [`${modelName()} is ready`];
@@ -826,7 +865,9 @@ function renderProv() {
   };
   add('Model', modelName(c), false, true);   // its own full-width row: the name is never broken across lines
   add('Backend', c.backend !== 'mock' ? 'live model server'
-    : DEMO_BUILD ? 'demo: simulated in your browser (numbers are not from a model)' : 'mock (numbers are not from a model)');
+    : !DEMO_BUILD ? 'mock (numbers are not from a model)'
+      : demoRecording(c) ? 'demo: recorded outputs for the fictional samples; anything else simulated in your browser'
+        : 'demo: simulated in your browser (numbers are not from a model)');
   add('Readout', `answer probability · ${p.thinking ? 'thinking on' : 'thinking off'}`);
   add('Candidates', p.candidate_prompt_version, true);
   const r = c.rationale || {};
@@ -2206,6 +2247,8 @@ function footnoteView(vm, d) {
   const parts = [];
   parts.push('Answer-probability readout');
   parts.push(p.thinking ? 'thinking on' : 'thinking off');
+  const orders = ordersNote(p);
+  if (orders) parts.push(orders);
   const massOk = d.mass != null && Number.isFinite(Number(d.mass));
   if (massOk) parts.push(`letter-token mass ${(Number(d.mass) * 100).toFixed(1)}%`);
   if (vm.calibrated) {
@@ -2222,7 +2265,8 @@ function footnoteView(vm, d) {
     if (idx) foot.append(h('span', { class: 'sep', 'aria-hidden': 'true' }, '·'));
     foot.append(part instanceof Node ? part : document.createTextNode(part));
   });
-  if (isMockRun(S.run) || d.backend === 'mock') foot.append(' ', h('span', { class: 'mock-chip' }, 'Mock data: numbers are not from a model'));
+  if (isRecordedRun(S.run)) foot.append(' ', recordedChip(p));
+  else if (isMockRun(S.run) || d.backend === 'mock') foot.append(' ', h('span', { class: 'mock-chip' }, demoRecording() ? SIMULATED_LABEL : 'Mock data: numbers are not from a model'));
   out.push(foot);
 
   const warnAt = num(S.cfg.display.mass_warn ?? 0.9);
@@ -2242,8 +2286,9 @@ function detailsView(vm, d) {
     if (v == null || v === '') return;
     kv.append(h('dt', null, k), h('dd', { class: mono ? 'mono' : null }, String(v)));
   };
-  add('Model', isMockRun(S.run) ? `${modelName()} (mock backend)` : modelName(), false);
-  add('Readout', `answer probability · ${p.thinking ? 'thinking on' : 'thinking off'}`, false);
+  add('Model', isRecordedRun(S.run) ? `${modelName()} (recorded output)`
+    : isMockRun(S.run) ? `${modelName()} (${demoRecording() ? 'simulated' : 'mock backend'})` : modelName(), false);
+  add('Readout', [`answer probability · ${p.thinking ? 'thinking on' : 'thinking off'}`, ordersNote(p)].filter(Boolean).join(' · '), false);
   add('Prompt variant', p.prompt_variant);
   add('Letter mass', d.mass != null ? fixed(d.mass, 5) : null);
   add('Normalized entropy', d.uncertainty && d.uncertainty.norm_entropy != null ? fixed(d.uncertainty.norm_entropy, 3) : null);
@@ -2436,6 +2481,8 @@ function testsMeta(t) {
   const src = t.data && t.data.source;
   const meta = t.data && t.data.meta;
   if (src === 'mock') return 'VOI · mock';
+  // a recorded run's engine identifiers were removed by the recorder: its version only
+  if (isRecordedRun(S.run) && meta && meta.voi_version) return `VOI · ${meta.voi_version}`;
   if (meta && meta.engine) return `VOI · ${meta.engine}${meta.voi_version ? ` ${meta.voi_version}` : ''}`;
   if (src) return `VOI · ${src}`;
   const ep = S.cfg.voi && S.cfg.voi.entry_point;
@@ -2701,7 +2748,8 @@ async function copyResult() {
   lines.push(`Question: ${run.inputs.question}`);
   lines.push('');
   const mock = isMockRun(run);
-  lines.push(`Probabilities (${modelLabel(run)}; answer-probability readout, thinking off${mock ? '; MOCK DATA, not from a model' : ''}):`);
+  const orders = ordersNote(run.decide.protocol);
+  lines.push(`Probabilities (${modelLabel(run)}; answer-probability readout, thinking off${orders ? `, ${orders}` : ''}${mock ? '; MOCK DATA, not from a model' : ''}):`);
   for (const o of vm.sorted) lines.push(`${o.key}. ${o.text}: ${o.display} (p = ${fixed(o.prob, 4)})`);
   if (vm.conf) lines.push(`Confidence: ${vm.conf.display} (${CONF_METHOD[vm.conf.method] || vm.conf.method})`);
   const r = run.rationale;

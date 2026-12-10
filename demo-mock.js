@@ -12,7 +12,17 @@
  * * testing: "Mock test 1..3", a small Bayesian toy whose result probabilities, if-result distributions, chance of
  *   changing the leading answer and relative uncertainty reduction all follow from the displayed probabilities,
  *   rated High / Medium / Low with the configured value bands.
- * Nothing here is a model. Nothing leaves the page: no network request, no storage; results live in memory only.
+ * Nothing here is a model. Nothing leaves the page: no storage, results live in memory only, and no network request
+ * except, in a build that ships one, reading this folder's own demo-recorded.json.
+ *
+ * Recorded outputs (optional; the studio's sample recorder writes demo-recorded.json, the static build ships it and
+ * names it in <meta name="demo-recorded">): the studio server's real responses for the fictional samples. A
+ * request whose inputs match a recorded one exactly (case, question, mode and options for /api/decide; case,
+ * question and n for /api/candidates; after the server's whitespace strip) gets the recorded response; the run's
+ * rationale (by attempt) and testing suggestions are then the recorded ones too. A replayed /api/decide carries
+ * backend 'recorded' (the page labels it "Recorded output of <model>"); anything else is simulated as above, and
+ * /api/config gains ``demo_recording`` (the page labels the rest "Simulated"). No recording, or one that does not
+ * parse: everything exactly as without it.
  */
 
 // ===========================================================================
@@ -556,6 +566,79 @@ function normalizeSuggestions(raw, probs, maxSuggestions, bands) {
 }
 
 // ===========================================================================
+// Recorded outputs (demo-recorded.json)
+// ===========================================================================
+export const RECORDING_FORMAT = 'decision-studio-recording';
+const RECORDED_URL = /^demo-recorded\.json(?:\?v=\d{1,20})?$/;
+
+function candidatesKey(c, q, n) { return JSON.stringify([c, q, n]); }
+function decideKey(c, q, mode, opts) { return JSON.stringify([c, q, mode, opts]); }
+function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+/** A parsed demo-recorded.json -> {meta, candidates: Map, decides: Map, labels} (the replay index), or null when it
+ *  is not a usable recording (then everything is simulated, exactly as without one). A run whose parts do not fit
+ *  together (an open run whose candidates are not its options, a decide response with another option count) is
+ *  left out. */
+export function indexRecording(data) {
+  if (!isObj(data) || data.format !== RECORDING_FORMAT || data.format_version !== 1) return null;
+  const meta = data.meta;
+  if (!isObj(meta) || typeof meta.model_label !== 'string' || !meta.model_label.trim() || !isObj(data.samples)) return null;
+  const candidates = new Map();
+  const decides = new Map();
+  const labels = [];
+  for (const s of Object.values(data.samples)) {
+    if (!isObj(s) || !Array.isArray(s.runs)) continue;
+    let used = false;
+    for (const r of s.runs) {
+      const q = isObj(r) ? r.request : null;
+      if (!isObj(q) || typeof q.case !== 'string' || typeof q.question !== 'string' || !Array.isArray(q.options)
+        || q.options.some((o) => typeof o !== 'string') || (q.mode !== 'given' && q.mode !== 'open')) continue;
+      if (!isObj(r.decide) || !Array.isArray(r.decide.options) || !isObj(r.rationale) || !Object.keys(r.rationale).length
+        || !isObj(r.testing)) continue;
+      const c = pyStrip(q.case);
+      const qq = pyStrip(q.question);
+      const opts = q.options.map(pyStrip);
+      if (r.decide.options.length !== opts.length + (q.mode === 'open' ? 1 : 0)) continue;
+      if (q.mode === 'open') {
+        const cands = isObj(r.candidates) && Array.isArray(r.candidates.candidates) ? r.candidates.candidates : null;
+        if (!cands || !Number.isInteger(r.n) || JSON.stringify(cands.map((x) => pyStrip(String(x)))) !== JSON.stringify(opts)) continue;
+        candidates.set(candidatesKey(c, qq, r.n), r.candidates);
+      }
+      decides.set(decideKey(c, qq, q.mode, opts), r);
+      used = true;
+    }
+    if (used && typeof s.label === 'string') labels.push(s.label);
+  }
+  if (!decides.size) return null;
+  return { meta, candidates, decides, labels };
+}
+
+/** The recorded rationale for a "Try again" attempt: that attempt's, else the nearest recorded one below it, else
+ *  the first recorded. */
+function recordedAttempt(byAttempt, attempt) {
+  if (isObj(byAttempt[String(attempt)])) return byAttempt[String(attempt)];
+  const have = Object.keys(byAttempt).map(Number).filter((a) => Number.isInteger(a) && isObj(byAttempt[String(a)])).sort((a, b) => a - b);
+  const below = have.filter((a) => a <= attempt);
+  return byAttempt[String(below.length ? below[below.length - 1] : have[0])];
+}
+
+/** Browser only: the recording named by <meta name="demo-recorded" content="demo-recorded.json?v=..."> (this
+ *  folder, same origin), parsed; null without the meta tag or on any failure. */
+export async function loadRecording(doc = globalThis.document, fetchFn = globalThis.fetch) {
+  try {
+    const m = doc && typeof doc.querySelector === 'function' ? doc.querySelector('meta[name="demo-recorded"]') : null;
+    const url = m ? m.getAttribute('content') : null;
+    if (!url || !RECORDED_URL.test(url) || typeof fetchFn !== 'function') return null;
+    const res = await fetchFn(url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'error' });
+    if (!res || !res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+// ===========================================================================
 // The simulated server
 // ===========================================================================
 class DemoError extends Error {
@@ -584,11 +667,16 @@ function randomHex(n) {
 
 function now() { return (globalThis.performance && performance.now()) || Date.now(); }
 
-/** createDemoServer({latencyScale}) -> {request(path, body, signal) -> Promise<{status, data}>}. */
-export function createDemoServer({ latencyScale = 1 } = {}) {
-  const runs = new Map();          // run token -> {rid, sig, probs}; in memory only, never stored
+/** createDemoServer({latencyScale, recording}) -> {request(path, body, signal) -> Promise<{status, data}>}.
+ *  ``recording``: a parsed demo-recorded.json, or a promise of one (null / absent: simulated outputs only). */
+export function createDemoServer({ latencyScale = 1, recording = null } = {}) {
+  const runs = new Map();          // run token -> {rid, sig, probs, recorded}; in memory only, never stored
   const cfg = DEMO_CONFIG;
   const L = cfg.limits;
+  let rec = null;                  // the replay index (indexRecording), once the recording has loaded
+  const recReady = Promise.resolve(recording).then((d) => {
+    try { rec = indexRecording(d); } catch { rec = null; }
+  }, () => { rec = null; });
 
   function sleep(stage, signal) {
     const ms = LATENCY_MS[stage] * latencyScale;
@@ -669,16 +757,30 @@ export function createDemoServer({ latencyScale = 1 } = {}) {
     return { inp, run };
   }
 
+  function configResponse() {
+    const out = clone(cfg);
+    if (rec) {
+      const m = rec.meta;
+      out.demo_recording = {
+        model_label: m.model_label, readout: typeof m.readout === 'string' ? m.readout : null,
+        recorded_at: typeof m.recorded_at === 'string' ? m.recorded_at : null, samples: [...rec.labels],
+      };
+    }
+    return out;
+  }
+
   async function candidates(body, signal) {
     const t0 = now();
     obj(body);
     const fields = [];
-    checkCaseQuestion(body, fields);
+    const [c, q] = checkCaseQuestion(body, fields);
     const n = body.n == null ? L.default_candidates : body.n;
     if (!Number.isInteger(n)) fields.push({ field: 'n', problem: 'invalid' });
     else if (n < L.min_candidates || n > L.max_candidates) fields.push({ field: 'n', problem: n < L.min_candidates ? 'too_few' : 'too_many' });
     if (fields.length) throw new DemoError('invalid_input', 422, fields);
     await sleep('candidates', signal);
+    const hit = rec && rec.candidates.get(candidatesKey(c, q, n));
+    if (hit) return clone(hit);
     return {
       candidates: Array.from({ length: n }, (_, i) => `Mock candidate ${i + 1}`), generated: n,
       dropped_duplicates: 0, dropped_reserved: 0, dropped_off_topic: 0,
@@ -690,6 +792,16 @@ export function createDemoServer({ latencyScale = 1 } = {}) {
     const t0 = now();
     const inp = checkInputs(body);
     await sleep('decide', signal);
+    const hit = rec && rec.decides.get(decideKey(inp.c, inp.q, inp.mode, inp.opts));
+    if (hit) {
+      const d = clone(hit.decide);
+      const probs = {};
+      for (const o of d.options) probs[o.key] = Number(o.prob);
+      const rid = `r_${randomHex(4)}`;
+      const token = `demo.${rid}.${randomHex(8)}`;
+      runs.set(token, { rid, sig: signature(inp), probs, recorded: hit });
+      return { ...d, run_id: rid, run_token: token, backend: 'recorded' };
+    }
     const texts = shownTexts(inp.mode, inp.opts);
     const keys = letters(texts.length);
     const rng = rngFor(inp.mode, inp.c, inp.q, texts);
@@ -727,6 +839,7 @@ export function createDemoServer({ latencyScale = 1 } = {}) {
       throw new DemoError('invalid_input', 422, [{ field: 'attempt', problem: attempt < 0 ? 'too_small' : 'too_large' }]);
     }
     await sleep('rationale', signal);
+    if (run.recorded) return { ...clone(recordedAttempt(run.recorded.rationale, attempt)), run_id: run.rid };
     const texts = shownTexts(inp.mode, inp.opts);
     const rows = rowsOf(letters(texts.length), texts, run.probs, inp.mode);
     const { text, removed } = rationaleText(ranked(rows));
@@ -748,6 +861,7 @@ export function createDemoServer({ latencyScale = 1 } = {}) {
     const rows = rowsOf(keys, texts, run.probs, inp.mode);
     const unc = uncertainty(rows);
     await sleep('voi', signal);
+    if (run.recorded) return { ...clone(run.recorded.testing), run_id: run.rid };
     const v = cfg.voi;
     const raw = mockSuggestions(run.probs, rows.map((o) => ({ key: o.key, text: o.text, something_else: o.something_else })), v.max_suggestions);
     const items = normalizeSuggestions(raw, run.probs, v.max_suggestions, v.value_bands);
@@ -760,7 +874,7 @@ export function createDemoServer({ latencyScale = 1 } = {}) {
   }
 
   const ROUTES = {
-    'api/config': ['GET', async () => JSON.parse(JSON.stringify(cfg))],
+    'api/config': ['GET', async () => configResponse()],
     'api/health': ['GET', async () => ({ status: 'mock', latency_ms: 0 })],
     'api/candidates': ['POST', candidates],
     'api/decide': ['POST', decide],
@@ -769,6 +883,7 @@ export function createDemoServer({ latencyScale = 1 } = {}) {
   };
 
   async function request(path, body, signal) {
+    await recReady;
     const route = String(path).split(/[?#]/)[0].replace(/^(?:\.?\/)+/, '');
     const rid = `q_${randomHex(4)}`;
     const fail = (e) => {
@@ -792,8 +907,8 @@ export function createDemoServer({ latencyScale = 1 } = {}) {
   return { request };
 }
 
-// In a browser page, install the simulated backend for app.js (demo build only). Importing this module elsewhere
-// (node, tests) installs nothing.
+// In a browser page, install the simulated backend for app.js (demo build only), with the recorded outputs when the
+// build ships them. Importing this module elsewhere (node, tests) installs nothing.
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  globalThis.DecisionStudioDemo = createDemoServer();
+  globalThis.DecisionStudioDemo = createDemoServer({ recording: loadRecording() });
 }

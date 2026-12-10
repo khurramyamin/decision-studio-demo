@@ -1,0 +1,4001 @@
+{
+ "format": "decision-studio-recording",
+ "format_version": 1,
+ "meta": {
+  "model_label": "Proprietary Decision Model v1",
+  "readout": "answer-probability readout",
+  "option_orders": "averaged for multiple-choice questions (each cyclic rotation of the options is scored and the probabilities are averaged); yes / no questions keep the given order, and in an open differential 'Something else' stays last",
+  "thinking": false,
+  "rationale_sampling": "each rationale attempt is one sampled draw (the live page samples a new one on every run)",
+  "recorded_at": "2026-12-10T17:09:35-05:00",
+  "recorder_version": "studio-record-2026-12-10.1",
+  "studio_version": "studio-2026-12-09.1",
+  "settings": {
+   "rationale": {
+    "mode": "separate",
+    "max_tokens": 200,
+    "include_numbers": false,
+    "numbers_policy": "strip_sentence"
+   },
+   "rationale_attempts": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "voi": {
+    "trigger": "always",
+    "max_suggestions": 3,
+    "max_model_calls": 40,
+    "value_bands": {
+     "high": {
+      "p_top_changes": 0.25,
+      "uncertainty_reduction": 0.3
+     },
+     "medium": {
+      "p_top_changes": 0.1,
+      "uncertainty_reduction": 0.1
+     }
+    }
+   },
+   "calibration": "identity",
+   "confidence": "chance_top",
+   "candidate_prompt_version": "studio-cand-2026-12-09.1",
+   "rationale_prompt_version": "studio-rat-2026-12-09.1",
+   "timeouts_s": {
+    "http_read": 300.0,
+    "stage": 360.0,
+    "voi": 360.0
+   }
+  },
+  "recorded_configurations": [
+   "default",
+   "open_n5",
+   "open_n8"
+  ],
+  "not_recorded": [
+   "open differential at any other number of candidates",
+   "edited case, question or options (including 'Edit as options' after an open run)",
+   "rationale attempts outside the recorded ones",
+   "other server settings: rationale mode same_prompt / off, VOI trigger gate and its override, calibration, another model"
+  ],
+  "sanitized": [
+   "run_id and run_token removed from every response (the replay issues its own)",
+   "testing responses: source and meta.engine (internal module paths) replaced by 'engine'; meta.reported_sha256 and meta.config_sha256 dropped"
+  ]
+ },
+ "samples": {
+  "fever-cough": {
+   "label": "Fever & cough",
+   "mode": "given",
+   "case": "Fictional demo patient, written for this prototype: a 58-year-old with two days of productive cough, fever to 38.9 C and right-sided pleuritic chest pain. Heart rate 108, respiratory rate 24, SpO2 91% on room air. Crackles at the right base. White cell count 15.2 x10^9/L. No chest imaging yet.",
+   "question": "What is the most likely diagnosis?",
+   "options": [
+    "Community-acquired pneumonia",
+    "Pulmonary embolism",
+    "Acute bronchitis",
+    "Heart failure"
+   ],
+   "n": null,
+   "runs": [
+    {
+     "config": "default",
+     "mode": "given",
+     "n": null,
+     "candidates": null,
+     "request": {
+      "case": "Fictional demo patient, written for this prototype: a 58-year-old with two days of productive cough, fever to 38.9 C and right-sided pleuritic chest pain. Heart rate 108, respiratory rate 24, SpO2 91% on room air. Crackles at the right base. White cell count 15.2 x10^9/L. No chest imaging yet.",
+      "question": "What is the most likely diagnosis?",
+      "mode": "given",
+      "options": [
+       "Community-acquired pneumonia",
+       "Pulmonary embolism",
+       "Acute bronchitis",
+       "Heart failure"
+      ]
+     },
+     "decide": {
+      "mode": "given",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Community-acquired pneumonia",
+        "prob": 0.9863137003357038,
+        "raw_prob": 0.9863137003357038,
+        "display": "99%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "Pulmonary embolism",
+        "prob": 0.008326536932235748,
+        "raw_prob": 0.008326536932235748,
+        "display": "0.8%",
+        "something_else": false
+       },
+       {
+        "key": "C",
+        "text": "Acute bronchitis",
+        "prob": 0.0025690872631091055,
+        "raw_prob": 0.0025690872631091055,
+        "display": "0.3%",
+        "something_else": false
+       },
+       {
+        "key": "D",
+        "text": "Heart failure",
+        "prob": 0.0027906754689514318,
+        "raw_prob": 0.0027906754689514318,
+        "display": "0.3%",
+        "something_else": false
+       }
+      ],
+      "top_key": "A",
+      "top_named_key": "A",
+      "binary": false,
+      "mass": 0.9968871057941464,
+      "uncertainty": {
+       "top_named_prob": 0.9863137003357038,
+       "runner_up_key": "B",
+       "margin": 0.977987163403468,
+       "norm_entropy": 0.06145741876068458,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.981751600447605,
+       "display": "98.2%",
+       "method": "chance_top",
+       "k": 4,
+       "p_max": 0.9863137003357038
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 4
+      },
+      "timing_ms": 170
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of productive cough, fever to 38.9 C, right-sided pleuritic chest pain, and crackles at the right base strongly supports community-acquired pneumonia. The elevated white cell count of 15.2 x10^9/L and respiratory rate of 24 further suggest an infectious process. Pulmonary embolism remains a consideration due to pleuritic chest pain, tachycardia, and hypoxia, while acute bronchitis and heart failure are less likely given the fever and focal findings. The absence of chest imaging limits certainty, as a radiological infiltrate is required to confirm the diagnosis of community-acquired pneumonia and exclude alternative causes of hypoxia and chest pain.",
+       "words": 98,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 10913
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of productive cough, fever to 38.9 C, right-sided pleuritic chest pain, crackles at the right base, and a white cell count of 15.2 x10^9/L strongly supports community-acquired pneumonia. Pulmonary embolism remains plausible due to the pleuritic chest pain, tachycardia, and hypoxia, although the fever and productive cough are less typical. Heart failure is less likely given the acute febrile presentation and focal findings. Acute bronchitis is considered less probable due to the pleuritic pain and hypoxia. The absence of chest imaging limits certainty, as a chest X-ray is required to confirm a parenchymal infiltrate and differentiate these diagnoses.",
+       "words": 100,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7086
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of productive cough, fever to 38.9 C, right-sided pleuritic chest pain, and crackles at the right base strongly suggests community-acquired pneumonia. The white cell count of 15.2 x10^9/L and SpO2 of 91% on room air further support this diagnosis. Pulmonary embolism remains a plausible alternative due to the pleuritic chest pain, tachycardia, and hypoxia, although the fever and productive cough are less typical. Heart failure and acute bronchitis are less likely given the focal findings and systemic inflammatory response. The absence of chest imaging limits certainty, as a chest X-ray is required to confirm the presence of a pulmonary infiltrate.",
+       "words": 102,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7134
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of productive cough, fever to 38.9 C, right-sided pleuritic chest pain, and crackles at the right base strongly suggests community-acquired pneumonia. Tachycardia, tachypnea, hypoxia, and leukocytosis are consistent with this diagnosis. Pulmonary embolism remains a plausible alternative given the pleuritic chest pain, tachycardia, and hypoxia, though the fever and productive cough are less typical. Acute bronchitis and heart failure are less likely given the focal crackles and systemic inflammatory signs. The absence of chest imaging is the primary limitation, as a chest X-ray is required to confirm a parenchymal infiltrate and exclude other causes of hypoxia and chest pain.",
+       "words": 101,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6889
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of fever to 38.9 C, productive cough, right-sided pleuritic chest pain, and crackles at the right base strongly supports community-acquired pneumonia. The elevated white cell count of 15.2 x10^9/L and respiratory rate of 24 further reinforce this diagnosis. Pulmonary embolism remains a consideration due to pleuritic chest pain, tachycardia, and SpO2 of 91%, though the fever and productive cough are less typical. Acute bronchitis and heart failure are less likely given the focal findings and inflammatory markers. Chest imaging is needed to confirm the diagnosis and exclude other causes.",
+       "words": 91,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6504
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with a classic constellation of findings supporting community-acquired pneumonia, including fever to 38.9 C, productive cough, right-sided pleuritic chest pain, and crackles at the right base. Tachycardia, tachypnea, and hypoxia with SpO2 91% on room air, alongside a white cell count of 15.2 x10^9/L, further support this diagnosis. Pulmonary embolism remains a plausible alternative due to the pleuritic chest pain and hypoxia, while heart failure and acute bronchitis are less likely given the fever and focal lung findings. The lack of chest imaging is the primary source of uncertainty, as a chest X-ray is required to confirm a parenchymal infiltrate and differentiate pneumonia from these alternatives.",
+       "words": 109,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7864
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.9863137003357038,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Jugular venous distension",
+        "why": "Evaluated; below the reporting threshold (exam; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "Present",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Absent",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 2,
+        "test": "B-type natriuretic peptide (BNP)",
+        "why": "Evaluated; below the reporting threshold (lab; model-suggested).",
+        "possible_results": [
+         {
+          "result": "Elevated",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Normal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Cost tier 2 of 4 · result in about 2 h"
+       },
+       {
+        "rank": 3,
+        "test": "History of deep vein thrombosis or pulmonary embolism",
+        "why": "Evaluated; below the reporting threshold (history; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "Yes",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "No",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 28,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "no_informative_test",
+       "engine_kind": "multiclass",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 6,
+       "recommended": 0,
+       "excluded": 2,
+       "calls": {
+        "anchor": 1,
+        "forecast": 8,
+        "counterfactual": 18,
+        "other": 0,
+        "generation": 1,
+        "scoring": 27,
+        "total": 28
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 0.000195,
+       "seconds": 19.059
+      },
+      "timing_ms": 19113
+     }
+    },
+    {
+     "config": "open_n5",
+     "mode": "open",
+     "n": 5,
+     "candidates": {
+      "candidates": [
+       "Community-acquired pneumonia",
+       "Pulmonary embolism",
+       "Pleurisy",
+       "Acute bronchitis",
+       "Congestive heart failure"
+      ],
+      "generated": 5,
+      "dropped_duplicates": 0,
+      "dropped_reserved": 0,
+      "dropped_off_topic": 0,
+      "prompt_version": "studio-cand-2026-12-09.1",
+      "timing_ms": 1789
+     },
+     "request": {
+      "case": "Fictional demo patient, written for this prototype: a 58-year-old with two days of productive cough, fever to 38.9 C and right-sided pleuritic chest pain. Heart rate 108, respiratory rate 24, SpO2 91% on room air. Crackles at the right base. White cell count 15.2 x10^9/L. No chest imaging yet.",
+      "question": "What is the most likely diagnosis?",
+      "mode": "open",
+      "options": [
+       "Community-acquired pneumonia",
+       "Pulmonary embolism",
+       "Pleurisy",
+       "Acute bronchitis",
+       "Congestive heart failure"
+      ]
+     },
+     "decide": {
+      "mode": "open",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Community-acquired pneumonia",
+        "prob": 0.9161460597951286,
+        "raw_prob": 0.9161460597951286,
+        "display": "92%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "Pulmonary embolism",
+        "prob": 0.006549014626435283,
+        "raw_prob": 0.006549014626435283,
+        "display": "0.7%",
+        "something_else": false
+       },
+       {
+        "key": "C",
+        "text": "Pleurisy",
+        "prob": 0.003429334552994251,
+        "raw_prob": 0.003429334552994251,
+        "display": "0.3%",
+        "something_else": false
+       },
+       {
+        "key": "D",
+        "text": "Acute bronchitis",
+        "prob": 0.0025112492114118127,
+        "raw_prob": 0.0025112492114118127,
+        "display": "0.3%",
+        "something_else": false
+       },
+       {
+        "key": "E",
+        "text": "Congestive heart failure",
+        "prob": 0.002364905635644384,
+        "raw_prob": 0.002364905635644384,
+        "display": "0.2%",
+        "something_else": false
+       },
+       {
+        "key": "F",
+        "text": "Something else",
+        "prob": 0.06899943617838557,
+        "raw_prob": 0.06899943617838557,
+        "display": "6.9%",
+        "something_else": true
+       }
+      ],
+      "top_key": "A",
+      "top_named_key": "A",
+      "binary": false,
+      "mass": 0.9936058463304378,
+      "uncertainty": {
+       "top_named_prob": 0.9161460597951286,
+       "runner_up_key": "B",
+       "margin": 0.9095970451686933,
+       "norm_entropy": 0.1933551725762214,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.8993752717541543,
+       "display": "89.9%",
+       "method": "chance_top",
+       "k": 6,
+       "p_max": 0.9161460597951286
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 5
+      },
+      "timing_ms": 241
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's productive cough, fever to 38.9 C, right-sided pleuritic chest pain, crackles at the right base, and white cell count of 15.2 x10^9/L strongly suggest community-acquired pneumonia. Pulmonary embolism is less likely but remains a consideration given the pleuritic chest pain and tachycardia. Pleurisy, acute bronchitis, and congestive heart failure are less plausible given the systemic signs of infection and focal lung findings. The absence of chest imaging limits certainty, as a chest X-ray is required to confirm the presence of a pulmonary infiltrate.",
+       "words": 85,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 1,
+        "removed": 1,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7417
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of fever to 38.9 C, productive cough, right-sided pleuritic chest pain, and crackles at the right base strongly supports community-acquired pneumonia. The elevated white cell count of 15.2 x10^9/L and tachypnea further support an infectious process. Pulmonary embolism remains plausible due to pleuritic chest pain and tachycardia, while acute bronchitis and pleurisy are considered given the respiratory symptoms. Congestive heart failure is less likely but possible in the setting of tachypnea and hypoxia. The absence of chest imaging limits diagnostic certainty, as a chest X-ray is required to confirm a parenchymal infiltrate and exclude other causes of hypoxia and chest pain.",
+       "words": 103,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7342
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of fever to 38.9 C, productive cough, right-sided pleuritic chest pain, and crackles at the right base strongly supports community-acquired pneumonia. The elevated white cell count of 15.2 x10^9/L and tachypnea further support this diagnosis. Pulmonary embolism remains a plausible alternative due to the chest pain, tachypnea, and hypoxia, though the fever and productive cough are less typical. Pleurisy, acute bronchitis, and congestive heart failure are less likely given the systemic inflammatory signs and focal lung findings. The absence of chest imaging is the primary limitation to certainty, as radiographic evidence of an infiltrate is required to confirm the diagnosis.",
+       "words": 102,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7145
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with a productive cough, fever to 38.9 C, and right-sided pleuritic chest pain, with crackles at the right base and a white cell count of 15.2 x10^9/L, all of which are highly suggestive of community-acquired pneumonia. Pulmonary embolism remains a plausible alternative given the pleuritic pain and hypoxia, while acute bronchitis and pleurisy are considered due to the respiratory symptoms. Congestive heart failure is less likely but possible given the hypoxia and crackles. The absence of chest imaging limits definitive diagnosis and prevents exclusion of alternative causes.",
+       "words": 90,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 1,
+        "removed": 1,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7487
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of fever to 38.9 C, productive cough, right-sided pleuritic chest pain, crackles at the right base, and a white cell count of 15.2 x10^9/L strongly supports community-acquired pneumonia. Pulmonary embolism remains plausible due to the pleuritic pain and tachycardia, though the fever and productive cough are less typical. Pleurisy and acute bronchitis are considered but less likely given the systemic inflammatory response and focal lung findings. Congestive heart failure is unlikely without bilateral findings or cardiac history. Certainty is limited by the absence of chest imaging to confirm a parenchymal infiltrate.",
+       "words": 93,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 1,
+        "removed": 1,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7439
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with a constellation of findings strongly suggestive of community-acquired pneumonia, including fever to 38.9 C, productive cough, right-sided pleuritic chest pain, and crackles at the right base. Pulmonary embolism remains a plausible alternative given the chest pain and tachycardia, though the fever and productive cough are less typical. Acute bronchitis, pleurisy, and congestive heart failure are less likely given the focal findings and systemic inflammatory response. Definitive diagnosis is limited by the absence of chest imaging to confirm a parenchymal infiltrate.",
+       "words": 84,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 1,
+        "removed": 1,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7242
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.9161460597951286,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Leg swelling",
+        "why": "Most likely to change the leading answer (exam; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "Present",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Absent",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 2,
+        "test": "Recent surgery or immobilization",
+        "why": "May also change the leading answer (history; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "Present",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Absent",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 3,
+        "test": "CT pulmonary angiogram",
+        "why": "Evaluated; below the reporting threshold (imaging; model-suggested).",
+        "possible_results": [
+         {
+          "result": "Pulmonary embolism",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "No pulmonary embolism",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Cost tier 3 of 4 · result in about 2 h"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 28,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "computed",
+       "engine_kind": "open",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 6,
+       "recommended": 2,
+       "excluded": 2,
+       "calls": {
+        "anchor": 1,
+        "forecast": 8,
+        "counterfactual": 18,
+        "other": 0,
+        "generation": 1,
+        "scoring": 27,
+        "total": 28
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 0.000387,
+       "seconds": 16.075
+      },
+      "timing_ms": 16082
+     }
+    },
+    {
+     "config": "open_n8",
+     "mode": "open",
+     "n": 8,
+     "candidates": {
+      "candidates": [
+       "Community-acquired pneumonia",
+       "Pulmonary embolism",
+       "Pleurisy",
+       "Acute bronchitis",
+       "Congestive heart failure",
+       "Myocardial infarction",
+       "Lung cancer",
+       "Tuberculosis"
+      ],
+      "generated": 8,
+      "dropped_duplicates": 0,
+      "dropped_reserved": 0,
+      "dropped_off_topic": 0,
+      "prompt_version": "studio-cand-2026-12-09.1",
+      "timing_ms": 2018
+     },
+     "request": {
+      "case": "Fictional demo patient, written for this prototype: a 58-year-old with two days of productive cough, fever to 38.9 C and right-sided pleuritic chest pain. Heart rate 108, respiratory rate 24, SpO2 91% on room air. Crackles at the right base. White cell count 15.2 x10^9/L. No chest imaging yet.",
+      "question": "What is the most likely diagnosis?",
+      "mode": "open",
+      "options": [
+       "Community-acquired pneumonia",
+       "Pulmonary embolism",
+       "Pleurisy",
+       "Acute bronchitis",
+       "Congestive heart failure",
+       "Myocardial infarction",
+       "Lung cancer",
+       "Tuberculosis"
+      ]
+     },
+     "decide": {
+      "mode": "open",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Community-acquired pneumonia",
+        "prob": 0.9673596301465838,
+        "raw_prob": 0.9673596301465838,
+        "display": "97%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "Pulmonary embolism",
+        "prob": 0.004335471788474097,
+        "raw_prob": 0.004335471788474097,
+        "display": "0.4%",
+        "something_else": false
+       },
+       {
+        "key": "C",
+        "text": "Pleurisy",
+        "prob": 0.0027767567466177095,
+        "raw_prob": 0.0027767567466177095,
+        "display": "0.3%",
+        "something_else": false
+       },
+       {
+        "key": "D",
+        "text": "Acute bronchitis",
+        "prob": 0.0016952249722579095,
+        "raw_prob": 0.0016952249722579095,
+        "display": "0.2%",
+        "something_else": false
+       },
+       {
+        "key": "E",
+        "text": "Congestive heart failure",
+        "prob": 0.0013803951179334729,
+        "raw_prob": 0.0013803951179334729,
+        "display": "0.1%",
+        "something_else": false
+       },
+       {
+        "key": "F",
+        "text": "Myocardial infarction",
+        "prob": 0.0009366621344665517,
+        "raw_prob": 0.0009366621344665517,
+        "display": "<0.1%",
+        "something_else": false
+       },
+       {
+        "key": "G",
+        "text": "Lung cancer",
+        "prob": 0.0011684620760691823,
+        "raw_prob": 0.0011684620760691823,
+        "display": "0.1%",
+        "something_else": false
+       },
+       {
+        "key": "H",
+        "text": "Tuberculosis",
+        "prob": 0.002197886007872121,
+        "raw_prob": 0.002197886007872121,
+        "display": "0.2%",
+        "something_else": false
+       },
+       {
+        "key": "I",
+        "text": "Something else",
+        "prob": 0.0181495110097252,
+        "raw_prob": 0.0181495110097252,
+        "display": "1.8%",
+        "something_else": true
+       }
+      ],
+      "top_key": "A",
+      "top_named_key": "A",
+      "binary": false,
+      "mass": 0.9939638983851311,
+      "uncertainty": {
+       "top_named_prob": 0.9673596301465838,
+       "runner_up_key": "B",
+       "margin": 0.9630241583581097,
+       "norm_entropy": 0.08764603749322221,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.9632795839149066,
+       "display": "96.3%",
+       "method": "chance_top",
+       "k": 9,
+       "p_max": 0.9673596301465838
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 8
+      },
+      "timing_ms": 487
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of productive cough, fever to 38.9 C, right-sided pleuritic chest pain, and crackles at the right base strongly suggests community-acquired pneumonia. Elevated white cell count and hypoxia further support this diagnosis. Pulmonary embolism remains a consideration due to pleuritic chest pain and tachycardia, though the fever and productive cough are less typical. Pleurisy is a plausible alternative given the chest pain, but the systemic symptoms and crackles are more consistent with pneumonia. Acute bronchitis is less likely given the focal crackles and hypoxia. The absence of chest imaging limits certainty, as a chest X-ray is needed to confirm a parenchymal infiltrate.",
+       "words": 103,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6740
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of fever to 38.9 C, productive cough, right-sided pleuritic chest pain, and crackles at the right base strongly supports community-acquired pneumonia. The elevated white cell count of 15.2 x10^9/L and tachycardia further suggest an infectious process. Pulmonary embolism remains plausible due to pleuritic pain, tachycardia, and SpO2 91%, although the fever and productive cough are less typical. Pleurisy and acute bronchitis are considered because of the chest pain and cough, but the focal crackles and systemic signs are less common. Congestive heart failure, tuberculosis, lung cancer, and myocardial infarction are unlikely given the acute presentation and focal findings. Chest imaging is required to confirm the diagnosis and exclude alternatives.",
+       "words": 111,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7880
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of productive cough, fever to 38.9 C, right-sided pleuritic chest pain, and crackles at the right base strongly suggests community-acquired pneumonia. The elevated white cell count of 15.2 x10^9/L and tachycardia further support an infectious process. Pulmonary embolism remains a plausible alternative given the pleuritic pain, tachypnea, and SpO2 of 91%, although the fever and productive cough are less typical. Pleurisy and acute bronchitis are considered due to the respiratory symptoms and chest pain, but are less likely given the systemic signs of infection. The absence of chest imaging limits certainty, as a radiograph is needed to confirm a parenchymal infiltrate and exclude other pathologies.",
+       "words": 107,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7634
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of productive cough, fever to 38.9 C, right-sided pleuritic chest pain, crackles at the right base, and a white cell count of 15.2 x10^9/L strongly supports community-acquired pneumonia. Tachycardia, tachypnea, and SpO2 91% on room air indicate significant respiratory compromise. Pulmonary embolism remains plausible given the pleuritic pain and tachycardia, while acute bronchitis or pleurisy could explain some symptoms. Congestive heart failure, lung cancer, tuberculosis, and myocardial infarction are less likely given the acute febrile presentation and focal findings. The absence of chest imaging limits certainty, as a chest X-ray is required to confirm a parenchymal infiltrate and differentiate these diagnoses.",
+       "words": 103,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7928
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of productive cough, fever to 38.9 C, right-sided pleuritic chest pain, crackles at the right base, and a white cell count of 15.2 x10^9/L strongly supports community-acquired pneumonia. Tachycardia, tachypnea, and SpO2 91% on room air indicate respiratory distress. Pulmonary embolism remains plausible given the pleuritic pain and tachycardia, though the fever and productive cough are less typical. Pleurisy is considered due to the chest pain, but the systemic inflammatory response suggests an underlying infection. Acute bronchitis is less likely given the focal crackles and hypoxemia. The absence of chest imaging limits definitive confirmation of a parenchymal infiltrate, which is necessary to distinguish pneumonia from other causes of respiratory distress.",
+       "words": 112,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 8221
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has a productive cough, fever to 38.9 C, and right-sided pleuritic chest pain, with crackles at the right base and a white cell count of 15.2 x10^9/L, which strongly suggest community-acquired pneumonia. Pulmonary embolism remains plausible due to pleuritic chest pain, tachycardia, and tachypnea, while pleurisy and acute bronchitis are considered because of the respiratory symptoms. Congestive heart failure is less likely given the fever and elevated white cell count. Lung cancer and tuberculosis are considered due to the cough and fever, and myocardial infarction is a rare but important differential for chest pain. Chest imaging is needed to confirm the diagnosis and exclude other causes.",
+       "words": 108,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7438
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.9673596301465838,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Leg swelling",
+        "why": "Most likely to change the leading answer (exam; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "Present",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Absent",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 2,
+        "test": "Chest CT",
+        "why": "Evaluated; below the reporting threshold (imaging; model-suggested).",
+        "possible_results": [
+         {
+          "result": "Pulmonary embolism",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "No pulmonary embolism",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Cost tier 3 of 4 · result in about 2 h"
+       },
+       {
+        "rank": 3,
+        "test": "Recent surgery",
+        "why": "Evaluated; below the reporting threshold (history; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "Yes",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "No",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 28,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "computed",
+       "engine_kind": "open",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 6,
+       "recommended": 1,
+       "excluded": 2,
+       "calls": {
+        "anchor": 1,
+        "forecast": 8,
+        "counterfactual": 18,
+        "other": 0,
+        "generation": 1,
+        "scoring": 27,
+        "total": 28
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 0.00063,
+       "seconds": 18.211
+      },
+      "timing_ms": 18219
+     }
+    }
+   ]
+  },
+  "chest-pain-differential": {
+   "label": "Chest pain · differential",
+   "mode": "given",
+   "case": "A 58-year-old man has had 90 minutes of heavy central chest pressure spreading to the jaw, with sweating and nausea. He smokes and takes medication for hypertension. Pulse 102, blood pressure 148/90, SpO2 97% on room air. The ECG shows ST elevation in leads II, III and aVF with reciprocal ST depression in aVL. The first troponin is pending.",
+   "question": "What is the most likely diagnosis?",
+   "options": [
+    "Inferior ST-elevation myocardial infarction",
+    "Acute aortic dissection",
+    "Acute pericarditis",
+    "Pulmonary embolism"
+   ],
+   "n": null,
+   "runs": [
+    {
+     "config": "default",
+     "mode": "given",
+     "n": null,
+     "candidates": null,
+     "request": {
+      "case": "A 58-year-old man has had 90 minutes of heavy central chest pressure spreading to the jaw, with sweating and nausea. He smokes and takes medication for hypertension. Pulse 102, blood pressure 148/90, SpO2 97% on room air. The ECG shows ST elevation in leads II, III and aVF with reciprocal ST depression in aVL. The first troponin is pending.",
+      "question": "What is the most likely diagnosis?",
+      "mode": "given",
+      "options": [
+       "Inferior ST-elevation myocardial infarction",
+       "Acute aortic dissection",
+       "Acute pericarditis",
+       "Pulmonary embolism"
+      ]
+     },
+     "decide": {
+      "mode": "given",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Inferior ST-elevation myocardial infarction",
+        "prob": 0.9986608123366397,
+        "raw_prob": 0.9986608123366397,
+        "display": ">99%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "Acute aortic dissection",
+        "prob": 0.0005792313380198891,
+        "raw_prob": 0.0005792313380198891,
+        "display": "<0.1%",
+        "something_else": false
+       },
+       {
+        "key": "C",
+        "text": "Acute pericarditis",
+        "prob": 0.00025477602890230456,
+        "raw_prob": 0.00025477602890230456,
+        "display": "<0.1%",
+        "something_else": false
+       },
+       {
+        "key": "D",
+        "text": "Pulmonary embolism",
+        "prob": 0.0005051802964380616,
+        "raw_prob": 0.0005051802964380616,
+        "display": "<0.1%",
+        "something_else": false
+       }
+      ],
+      "top_key": "A",
+      "top_named_key": "A",
+      "binary": false,
+      "mass": 0.999228231399905,
+      "uncertainty": {
+       "top_named_prob": 0.9986608123366397,
+       "runner_up_key": "B",
+       "margin": 0.9980815809986199,
+       "norm_entropy": 0.008366688344947212,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.998214416448853,
+       "display": "99.8%",
+       "method": "chance_top",
+       "k": 4,
+       "p_max": 0.9986608123366397
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 4
+      },
+      "timing_ms": 196
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with classic symptoms of acute coronary syndrome, including heavy central chest pressure spreading to the jaw, sweating, and nausea. The ECG shows ST elevation in leads II, III and aVF with reciprocal ST depression in aVL, which is highly specific for inferior ST-elevation myocardial infarction. The patient's risk factors, including smoking and hypertension, further support this diagnosis. The other options are less likely given the ECG findings and clinical presentation. Acute aortic dissection and pulmonary embolism are less likely to present with ST elevation in these leads, and acute pericarditis typically presents with diffuse ST elevation and PR depression. The pending troponin result will provide further confirmation.",
+       "words": 110,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6557
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has typical symptoms of acute coronary syndrome and an ECG showing ST elevation in leads II, III and aVF with reciprocal ST depression in aVL, which is diagnostic of inferior ST-elevation myocardial infarction. The absence of troponin results does not change the diagnosis, as the ECG findings are sufficient to initiate reperfusion therapy. The other diagnoses are unlikely given the clinical presentation and ECG findings. Acute aortic dissection and pulmonary embolism are less likely given the absence of chest pain radiating to the back or signs of right heart strain. Acute pericarditis is unlikely given the absence of diffuse ST elevation and the presence of reciprocal ST depression.",
+       "words": 110,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6206
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with classic symptoms of acute coronary syndrome, including heavy central chest pressure spreading to the jaw, sweating, and nausea, in the setting of smoking and hypertension. The ECG shows ST elevation in leads II, III, and aVF with reciprocal ST depression in aVL, which is diagnostic of inferior ST-elevation myocardial infarction. Acute aortic dissection, pulmonary embolism, and acute pericarditis are less likely given the clinical presentation and ECG findings. The pending troponin will provide further confirmation of myocardial necrosis.",
+       "words": 82,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5033
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has classic symptoms of acute coronary syndrome, including central chest pressure spreading to the jaw, sweating, and nausea. The ECG shows ST elevation in leads II, III and aVF with reciprocal ST depression in aVL, which is diagnostic of inferior ST-elevation myocardial infarction. The patient has multiple cardiovascular risk factors, including smoking and hypertension. Acute aortic dissection, pulmonary embolism, and acute pericarditis are less likely given the ECG findings and clinical presentation. The pending troponin result will provide further biochemical confirmation of myocardial injury.",
+       "words": 86,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5229
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with classic symptoms of acute coronary syndrome, including heavy central chest pressure, sweating, and nausea, in the setting of multiple cardiovascular risk factors. The ECG shows ST elevation in leads II, III, and aVF with reciprocal ST depression in aVL, which is highly specific for Inferior ST-elevation myocardial infarction. The absence of a pending troponin result does not alter the diagnosis, as ST elevation in the appropriate leads is sufficient to initiate reperfusion therapy. The clinical presentation and ECG findings are not consistent with Acute pericarditis, Acute aortic dissection, or Pulmonary embolism.",
+       "words": 95,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5814
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with classic symptoms of acute coronary syndrome, including heavy central chest pressure spreading to the jaw, sweating, and nausea, with risk factors of smoking and hypertension. The ECG demonstrates ST elevation in leads II, III, and aVF with reciprocal ST depression in aVL, which is highly specific for Inferior ST-elevation myocardial infarction. Acute aortic dissection, pulmonary embolism, and acute pericarditis are unlikely given the classic ischemic symptoms and specific ECG findings. While the first troponin is pending, the clinical presentation and ECG changes are diagnostic of an inferior myocardial infarction.",
+       "words": 93,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5668
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.9986608123366397,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Chest X-ray",
+        "why": "Evaluated; below the reporting threshold (exam; model-suggested).",
+        "possible_results": [
+         {
+          "result": "Mediastinal widening",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "No mediastinal widening",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Cost tier 2 of 4 · result in about 1 h"
+       },
+       {
+        "rank": 2,
+        "test": "Leg swelling",
+        "why": "Evaluated; below the reporting threshold (exam; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "Unilateral",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Bilateral",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "None",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 3,
+        "test": "Blood pressure in both arms",
+        "why": "Evaluated; below the reporting threshold (exam; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "Difference > 20 mmHg",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Difference <= 20 mmHg",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 29,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "no_informative_test",
+       "engine_kind": "multiclass",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 6,
+       "recommended": 0,
+       "excluded": 2,
+       "calls": {
+        "anchor": 1,
+        "forecast": 8,
+        "counterfactual": 19,
+        "other": 0,
+        "generation": 1,
+        "scoring": 28,
+        "total": 29
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 7.7e-05,
+       "seconds": 17.586
+      },
+      "timing_ms": 17593
+     }
+    },
+    {
+     "config": "open_n5",
+     "mode": "open",
+     "n": 5,
+     "candidates": {
+      "candidates": [
+       "Inferior ST elevation myocardial infarction",
+       "Right ventricular myocardial infarction",
+       "Acute pericarditis",
+       "Acute pulmonary embolism",
+       "Aortic dissection"
+      ],
+      "generated": 5,
+      "dropped_duplicates": 0,
+      "dropped_reserved": 0,
+      "dropped_off_topic": 0,
+      "prompt_version": "studio-cand-2026-12-09.1",
+      "timing_ms": 1480
+     },
+     "request": {
+      "case": "A 58-year-old man has had 90 minutes of heavy central chest pressure spreading to the jaw, with sweating and nausea. He smokes and takes medication for hypertension. Pulse 102, blood pressure 148/90, SpO2 97% on room air. The ECG shows ST elevation in leads II, III and aVF with reciprocal ST depression in aVL. The first troponin is pending.",
+      "question": "What is the most likely diagnosis?",
+      "mode": "open",
+      "options": [
+       "Inferior ST elevation myocardial infarction",
+       "Right ventricular myocardial infarction",
+       "Acute pericarditis",
+       "Acute pulmonary embolism",
+       "Aortic dissection"
+      ]
+     },
+     "decide": {
+      "mode": "open",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Inferior ST elevation myocardial infarction",
+        "prob": 0.9431472967286982,
+        "raw_prob": 0.9431472967286982,
+        "display": "94%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "Right ventricular myocardial infarction",
+        "prob": 0.019683927644313738,
+        "raw_prob": 0.019683927644313738,
+        "display": "2.0%",
+        "something_else": false
+       },
+       {
+        "key": "C",
+        "text": "Acute pericarditis",
+        "prob": 0.0017700000790350037,
+        "raw_prob": 0.0017700000790350037,
+        "display": "0.2%",
+        "something_else": false
+       },
+       {
+        "key": "D",
+        "text": "Acute pulmonary embolism",
+        "prob": 0.001281832532749124,
+        "raw_prob": 0.001281832532749124,
+        "display": "0.1%",
+        "something_else": false
+       },
+       {
+        "key": "E",
+        "text": "Aortic dissection",
+        "prob": 0.0026752163879178994,
+        "raw_prob": 0.0026752163879178994,
+        "display": "0.3%",
+        "something_else": false
+       },
+       {
+        "key": "F",
+        "text": "Something else",
+        "prob": 0.0314417266272861,
+        "raw_prob": 0.0314417266272861,
+        "display": "3.1%",
+        "something_else": true
+       }
+      ],
+      "top_key": "A",
+      "top_named_key": "A",
+      "binary": false,
+      "mass": 0.9963776046520719,
+      "uncertainty": {
+       "top_named_prob": 0.9431472967286982,
+       "runner_up_key": "B",
+       "margin": 0.9234633690843845,
+       "norm_entropy": 0.15454008719735077,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.9317767560744379,
+       "display": "93.2%",
+       "method": "chance_top",
+       "k": 6,
+       "p_max": 0.9431472967286982
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 5
+      },
+      "timing_ms": 234
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has typical symptoms of acute coronary syndrome and ECG findings of ST elevation in leads II, III, and aVF with reciprocal ST depression in aVL, which is highly suggestive of Inferior ST elevation myocardial infarction. Right ventricular myocardial infarction is a plausible alternative, as it often accompanies inferior myocardial infarction, but requires right-sided ECG leads for confirmation. Aortic dissection, acute pericarditis, and acute pulmonary embolism are less likely given the ECG findings and clinical presentation. The pending troponin result and lack of right-sided ECG leads limit certainty.",
+       "words": 89,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5460
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with classic symptoms of acute coronary syndrome, including heavy central chest pressure, jaw radiation, sweating, and nausea. The ECG shows ST elevation in leads II, III, and aVF with reciprocal ST depression in aVL, which is highly specific for inferior ST elevation myocardial infarction. Right ventricular myocardial infarction is a plausible alternative as it often co-exists with inferior infarction, though right-sided ECG leads are required for confirmation. Aortic dissection is unlikely but must be considered in patients with hypertension and chest pain. Acute pericarditis and acute pulmonary embolism are less likely given the ECG pattern and clinical presentation. A pending troponin result will help confirm myocardial necrosis.",
+       "words": 110,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6605
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has classic symptoms of acute coronary syndrome and ECG findings of ST elevation in leads II, III, and aVF with reciprocal ST depression in aVL, which is highly specific for inferior ST elevation myocardial infarction. Right ventricular myocardial infarction is a plausible alternative as it often accompanies inferior STEMI, but right-sided ECG leads are required for confirmation. Aortic dissection, acute pericarditis, and acute pulmonary embolism are unlikely given the ECG pattern and clinical presentation. The pending troponin result will provide biochemical evidence of myocardial injury, but the diagnosis is primarily based on the clinical history and ECG findings.",
+       "words": 100,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5920
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has classic symptoms of myocardial ischemia and ECG findings consistent with Inferior ST elevation myocardial infarction. Right ventricular myocardial infarction is a plausible differential as it often co-occurs with inferior infarction, though right-sided ECG leads are needed for confirmation. Aortic dissection is less likely but remains a critical consideration in patients with chest pain and hypertension. Acute pericarditis and acute pulmonary embolism are unlikely given the ECG pattern and clinical presentation. The pending troponin result will help confirm myocardial necrosis, but the diagnosis is primarily based on the clinical history and ECG findings.",
+       "words": 95,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5530
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has classic symptoms of myocardial infarction and ECG findings of ST elevation in leads II, III, and aVF with reciprocal ST depression in aVL, which are diagnostic of inferior ST elevation myocardial infarction. Right ventricular myocardial infarction is a plausible differential as it frequently coexists with inferior ST elevation myocardial infarction, though right-sided ECG leads are needed for confirmation. Acute pericarditis, acute pulmonary embolism, and aortic dissection are less likely given the focal ST elevation and reciprocal changes. The pending troponin result will provide further biochemical evidence of myocardial injury.",
+       "words": 92,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5432
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has chest pressure, sweating, and nausea, with ST elevation in leads II, III and aVF and reciprocal ST depression in aVL, supporting inferior ST elevation myocardial infarction. Right ventricular myocardial infarction is plausible as it often accompanies inferior infarction, though right-sided ECG leads are missing to confirm. Aortic dissection is unlikely but remains a differential for chest pain. Acute pericarditis and acute pulmonary embolism are less likely given the ECG pattern and clinical presentation. The pending troponin result is needed to confirm myocardial necrosis.",
+       "words": 86,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5188
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.9431472967286982,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Right-sided ECG leads (V3R, V4R)",
+        "why": "Most likely to change the leading answer (exam; model-suggested, uncatalogued). Estimate may be unstable.",
+        "possible_results": [
+         {
+          "result": "ST elevation > 0.5mm",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "No ST elevation",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "p_top_changes",
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 2,
+        "test": "Right ventricular ejection fraction",
+        "why": "May also change the leading answer (exam; model-suggested, uncatalogued). Estimate may be unstable.",
+        "possible_results": [
+         {
+          "result": "Reduced",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Normal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "p_top_changes",
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 3,
+        "test": "Right ventricular free wall motion",
+        "why": "May also change the leading answer (exam; model-suggested, uncatalogued). Estimate may be unstable.",
+        "possible_results": [
+         {
+          "result": "Reduced",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Normal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "p_top_changes",
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 28,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "computed",
+       "engine_kind": "open",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 6,
+       "recommended": 3,
+       "excluded": 2,
+       "calls": {
+        "anchor": 1,
+        "forecast": 8,
+        "counterfactual": 18,
+        "other": 0,
+        "generation": 1,
+        "scoring": 27,
+        "total": 28
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 0.000221,
+       "seconds": 18.87
+      },
+      "timing_ms": 18936
+     }
+    },
+    {
+     "config": "open_n8",
+     "mode": "open",
+     "n": 8,
+     "candidates": {
+      "candidates": [
+       "Inferior ST elevation myocardial infarction",
+       "Right ventricular myocardial infarction",
+       "Posterior myocardial infarction",
+       "Acute pericarditis",
+       "Acute pulmonary embolism",
+       "Aortic dissection",
+       "Acute coronary syndrome",
+       "Gastro-oesophageal reflux disease"
+      ],
+      "generated": 8,
+      "dropped_duplicates": 0,
+      "dropped_reserved": 0,
+      "dropped_off_topic": 0,
+      "prompt_version": "studio-cand-2026-12-09.1",
+      "timing_ms": 2447
+     },
+     "request": {
+      "case": "A 58-year-old man has had 90 minutes of heavy central chest pressure spreading to the jaw, with sweating and nausea. He smokes and takes medication for hypertension. Pulse 102, blood pressure 148/90, SpO2 97% on room air. The ECG shows ST elevation in leads II, III and aVF with reciprocal ST depression in aVL. The first troponin is pending.",
+      "question": "What is the most likely diagnosis?",
+      "mode": "open",
+      "options": [
+       "Inferior ST elevation myocardial infarction",
+       "Right ventricular myocardial infarction",
+       "Posterior myocardial infarction",
+       "Acute pericarditis",
+       "Acute pulmonary embolism",
+       "Aortic dissection",
+       "Acute coronary syndrome",
+       "Gastro-oesophageal reflux disease"
+      ]
+     },
+     "decide": {
+      "mode": "open",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Inferior ST elevation myocardial infarction",
+        "prob": 0.9293823947951336,
+        "raw_prob": 0.9293823947951336,
+        "display": "93%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "Right ventricular myocardial infarction",
+        "prob": 0.009428871126285416,
+        "raw_prob": 0.009428871126285416,
+        "display": "0.9%",
+        "something_else": false
+       },
+       {
+        "key": "C",
+        "text": "Posterior myocardial infarction",
+        "prob": 0.0021977691632251504,
+        "raw_prob": 0.0021977691632251504,
+        "display": "0.2%",
+        "something_else": false
+       },
+       {
+        "key": "D",
+        "text": "Acute pericarditis",
+        "prob": 0.00138150357710406,
+        "raw_prob": 0.00138150357710406,
+        "display": "0.1%",
+        "something_else": false
+       },
+       {
+        "key": "E",
+        "text": "Acute pulmonary embolism",
+        "prob": 0.0013256359341107505,
+        "raw_prob": 0.0013256359341107505,
+        "display": "0.1%",
+        "something_else": false
+       },
+       {
+        "key": "F",
+        "text": "Aortic dissection",
+        "prob": 0.0013510462416022292,
+        "raw_prob": 0.0013510462416022292,
+        "display": "0.1%",
+        "something_else": false
+       },
+       {
+        "key": "G",
+        "text": "Acute coronary syndrome",
+        "prob": 0.048975836779887046,
+        "raw_prob": 0.048975836779887046,
+        "display": "4.9%",
+        "something_else": false
+       },
+       {
+        "key": "H",
+        "text": "Gastro-oesophageal reflux disease",
+        "prob": 0.0025625216541016985,
+        "raw_prob": 0.0025625216541016985,
+        "display": "0.3%",
+        "something_else": false
+       },
+       {
+        "key": "I",
+        "text": "Something else",
+        "prob": 0.003394420728550026,
+        "raw_prob": 0.003394420728550026,
+        "display": "0.3%",
+        "something_else": true
+       }
+      ],
+      "top_key": "A",
+      "top_named_key": "A",
+      "binary": false,
+      "mass": 0.9953470224541061,
+      "uncertainty": {
+       "top_named_prob": 0.9293823947951336,
+       "runner_up_key": "G",
+       "margin": 0.8804065580152466,
+       "norm_entropy": 0.1522912908078645,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.9205551941445254,
+       "display": "92.1%",
+       "method": "chance_top",
+       "k": 9,
+       "p_max": 0.9293823947951336
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 8
+      },
+      "timing_ms": 381
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has typical symptoms of myocardial infarction and ECG findings of ST elevation in leads II, III and aVF with reciprocal ST depression in aVL, which are diagnostic of inferior ST elevation myocardial infarction. Right ventricular myocardial infarction is a plausible alternative, but it is less likely than inferior ST elevation myocardial infarction. Other causes of chest pain are less likely given the ECG findings. The first troponin is pending, which would confirm the diagnosis of myocardial infarction.",
+       "words": 79,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 4495
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has typical symptoms of myocardial infarction and ECG findings consistent with inferior ST elevation myocardial infarction. The ST elevation in leads II, III and aVF with reciprocal ST depression in aVL is highly specific for this diagnosis. Acute coronary syndrome is a broader term that includes this diagnosis. Right ventricular myocardial infarction is a possible complication of inferior ST elevation myocardial infarction, but the ECG findings are not specific for it. The other diagnoses are less likely given the patient's symptoms and ECG findings. The pending troponin result will help confirm the diagnosis.",
+       "words": 95,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5381
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has symptoms and ECG findings consistent with Inferior ST elevation myocardial infarction. The ECG shows ST elevation in leads II, III and aVF with reciprocal ST depression in aVL. The diagnosis of Inferior ST elevation myocardial infarction is supported by the patient's symptoms, ECG findings, and risk factors. The other options are less likely given the patient's presentation. The diagnosis of Inferior ST elevation myocardial infarction is confirmed by the troponin level. The patient's symptoms and ECG findings are consistent with Inferior ST elevation myocardial infarction. The diagnosis of Inferior ST elevation myocardial infarction is supported by the patient's symptoms, ECG findings, and risk factors. The other options are less likely given the patient's presentation.",
+       "words": 117,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7336
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has classic symptoms of acute coronary syndrome and ECG findings diagnostic of inferior ST elevation myocardial infarction. The ST elevation in leads II, III and aVF with reciprocal ST depression in aVL is highly specific. Acute coronary syndrome is a plausible alternative as it is the broader category. Right ventricular myocardial infarction is possible, but cannot be confirmed without right-sided leads. Posterior myocardial infarction is less likely given the absence of ST depression in V1-V3. Aortic dissection, acute pulmonary embolism, and acute pericarditis are unlikely given the ECG findings. Gastro-oesophageal reflux disease is unlikely given the ECG findings. Troponin results are pending.",
+       "words": 104,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6456
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with classic symptoms of myocardial infarction, including central chest pressure, jaw radiation, sweating, and nausea, alongside risk factors of smoking and hypertension. The ECG shows ST elevation in leads II, III, and aVF with reciprocal ST depression in aVL, which is highly specific for inferior ST elevation myocardial infarction. Acute coronary syndrome is a broader category that includes this diagnosis. Right ventricular myocardial infarction is a common complication of inferior STEMI, but requires right-sided ECG leads for confirmation. Other diagnoses are less likely given the ECG findings. Certainty is limited by the pending troponin result and the absence of right-sided ECG leads.",
+       "words": 105,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6407
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with classic symptoms of acute coronary syndrome, including central chest pressure, sweating, and nausea. The ECG shows ST elevation in leads II, III and aVF with reciprocal ST depression in aVL, which is highly specific for inferior ST elevation myocardial infarction. Right ventricular myocardial infarction is a plausible differential, as it often accompanies inferior infarction, but requires right-sided ECG leads for confirmation. Acute coronary syndrome remains a broad differential until troponin results confirm myocardial necrosis. Other diagnoses such as acute pericarditis, aortic dissection, and acute pulmonary embolism are less likely given the ECG findings. Aortic dissection is a critical consideration, but the ECG is more consistent with myocardial infarction.",
+       "words": 112,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6700
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.9293823947951336,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Right ventricular ejection fraction",
+        "why": "Most likely to change the leading answer (exam; model-suggested, uncatalogued). Estimate may be unstable.",
+        "possible_results": [
+         {
+          "result": "Reduced",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Normal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "p_top_changes"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 2,
+        "test": "Right-sided ECG (V4R)",
+        "why": "May also change the leading answer (exam; model-suggested, uncatalogued). Estimate may be unstable.",
+        "possible_results": [
+         {
+          "result": "ST elevation > 0.5mm",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "ST elevation < 0.5mm",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "p_top_changes"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 3,
+        "test": "Right ventricular free wall motion",
+        "why": "May also change the leading answer (exam; model-suggested, uncatalogued). Estimate may be unstable.",
+        "possible_results": [
+         {
+          "result": "Reduced",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Normal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "p_top_changes"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 28,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "computed",
+       "engine_kind": "open",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 6,
+       "recommended": 3,
+       "excluded": 2,
+       "calls": {
+        "anchor": 1,
+        "forecast": 8,
+        "counterfactual": 18,
+        "other": 0,
+        "generation": 1,
+        "scoring": 27,
+        "total": 28
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 0.000904,
+       "seconds": 21.407
+      },
+      "timing_ms": 21414
+     }
+    }
+   ]
+  },
+  "30-day-readmission-yes-no": {
+   "label": "30-day readmission · yes/no",
+   "mode": "given",
+   "case": "Fictional demo patient: a 79-year-old woman is ready for discharge after five days in hospital for worsening heart failure, her third admission this year. She lives alone, takes eleven daily medicines and has moderate chronic kidney disease. Her weight is back to her usual dry weight. No follow-up appointment has been booked yet.",
+   "question": "Will she be readmitted to hospital within 30 days of discharge?",
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "n": null,
+   "runs": [
+    {
+     "config": "default",
+     "mode": "given",
+     "n": null,
+     "candidates": null,
+     "request": {
+      "case": "Fictional demo patient: a 79-year-old woman is ready for discharge after five days in hospital for worsening heart failure, her third admission this year. She lives alone, takes eleven daily medicines and has moderate chronic kidney disease. Her weight is back to her usual dry weight. No follow-up appointment has been booked yet.",
+      "question": "Will she be readmitted to hospital within 30 days of discharge?",
+      "mode": "given",
+      "options": [
+       "Yes",
+       "No"
+      ]
+     },
+     "decide": {
+      "mode": "given",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Yes",
+        "prob": 0.7310585727705126,
+        "raw_prob": 0.7310585727705126,
+        "display": "73%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "No",
+        "prob": 0.2689414272294874,
+        "raw_prob": 0.2689414272294874,
+        "display": "27%",
+        "something_else": false
+       }
+      ],
+      "top_key": "A",
+      "top_named_key": "A",
+      "binary": true,
+      "mass": 0.9044086607397909,
+      "uncertainty": {
+       "top_named_prob": 0.7310585727705126,
+       "runner_up_key": "B",
+       "margin": 0.4621171455410252,
+       "norm_entropy": 0.8399415464366298,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.4621171455410251,
+       "display": "46.2%",
+       "method": "chance_top",
+       "k": 2,
+       "p_max": 0.7310585727705126
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 1
+      },
+      "timing_ms": 92
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The high probability of Yes is driven by multiple risk factors, including advanced age, living alone, polypharmacy with eleven daily medicines, and chronic kidney disease. The fact that this is her third admission this year indicates a pattern of instability. The lack of a scheduled follow-up appointment further increases the risk of relapse. No is less likely but remains plausible if she has strong informal support or if her current stabilization is more durable than previous episodes. Certainty is limited by missing information regarding her functional status, cognitive impairment, adherence to medications, and the specific cause of her heart failure exacerbations.",
+       "words": 101,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5913
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The high probability of Yes is driven by multiple risk factors, including advanced age, living alone, polypharmacy with eleven daily medicines, and moderate chronic kidney disease. The fact that this is her third admission this year suggests a pattern of instability. The absence of a scheduled follow-up appointment further increases the risk of relapse. No is less likely but remains plausible if she has strong community support or if this episode was caused by a transient, reversible trigger. Uncertainty remains because the specific cause of her heart failure exacerbation is not documented, and her functional status and adherence to medications are unknown.",
+       "words": 102,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5866
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient is at high risk for readmission because she has had three admissions this year, lives alone, takes eleven daily medicines, and has moderate chronic kidney disease. These factors are associated with increased readmission risk. The absence of a follow-up appointment further increases this risk. The patient is less likely to be readmitted because she has returned to her usual dry weight. Uncertainty remains because we do not know her functional status, cognitive function, or the level of social support she has.",
+       "words": 83,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 4890
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The high probability of Yes is based on her age, living alone, multiple medications, chronic kidney disease, and three admissions this year, all of which increase readmission risk. The absence of a follow-up appointment further elevates this risk. The possibility of No remains plausible because she has returned to her usual dry weight, suggesting successful stabilization. Certainty is limited by missing information regarding her functional status, social support, medication adherence, and the specific cause of her heart failure exacerbation.",
+       "words": 79,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 4840
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The high probability of Yes is driven by multiple risk factors: advanced age, living alone, polypharmacy with eleven daily medicines, and chronic kidney disease. These factors, combined with two prior admissions this year, suggest significant frailty and disease instability. The lack of a scheduled follow-up appointment further increases the risk of relapse. No is plausible if she has strong informal support or if her heart failure is now well-controlled. Uncertainty remains due to missing information on her functional status, cognitive health, medication adherence, and the specific cause of her previous admissions, which would better clarify her actual risk of readmission.",
+       "words": 100,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6110
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The high probability of Yes is driven by multiple risk factors: advanced age, living alone, polypharmacy with eleven daily medicines, and chronic kidney disease. These factors, combined with three heart failure admissions this year, indicate significant frailty and clinical instability. The absence of a scheduled follow-up appointment further increases the risk of relapse. No is plausible if she has strong informal support or if her heart failure is now optimally managed. Certainty is limited by missing information regarding her functional status, cognitive health, and the specific medications she takes, which would better define her risk profile and the likelihood of readmission.",
+       "words": 101,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6060
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.7310585727705126,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Patient able to self-monitor symptoms",
+        "why": "Most likely to change the leading answer (history; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "yes",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "no",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 2,
+        "test": "Patient able to self-manage medications",
+        "why": "May also change the leading answer (history; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "yes",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "no",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 3,
+        "test": "Home visit arranged",
+        "why": "May also change the leading answer (history; model-suggested, uncatalogued). Estimate may be unstable.",
+        "possible_results": [
+         {
+          "result": "yes",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "no",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 27,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "computed",
+       "engine_kind": "multiclass",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 6,
+       "recommended": 3,
+       "excluded": 2,
+       "calls": {
+        "anchor": 1,
+        "forecast": 7,
+        "counterfactual": 18,
+        "other": 0,
+        "generation": 1,
+        "scoring": 26,
+        "total": 27
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 0.0,
+       "seconds": 14.667
+      },
+      "timing_ms": 14674
+     }
+    }
+   ]
+  },
+  "urinary-infection-yes-no": {
+   "label": "Urinary infection · yes/no",
+   "mode": "given",
+   "case": "A 34-year-old woman reports three days of burning on urination and urinary frequency. No fever, flank pain or vaginal discharge. She is not pregnant and has had no urinary infections in the past year. Temperature 36.9 °C. Urine dipstick: leukocyte esterase positive, nitrite positive.",
+   "question": "Is a short course of empirical antibiotics appropriate now, before culture results?",
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "n": null,
+   "runs": [
+    {
+     "config": "default",
+     "mode": "given",
+     "n": null,
+     "candidates": null,
+     "request": {
+      "case": "A 34-year-old woman reports three days of burning on urination and urinary frequency. No fever, flank pain or vaginal discharge. She is not pregnant and has had no urinary infections in the past year. Temperature 36.9 °C. Urine dipstick: leukocyte esterase positive, nitrite positive.",
+      "question": "Is a short course of empirical antibiotics appropriate now, before culture results?",
+      "mode": "given",
+      "options": [
+       "Yes",
+       "No"
+      ]
+     },
+     "decide": {
+      "mode": "given",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Yes",
+        "prob": 0.9820137887548336,
+        "raw_prob": 0.9820137887548336,
+        "display": "98%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "No",
+        "prob": 0.01798621124516641,
+        "raw_prob": 0.01798621124516641,
+        "display": "1.8%",
+        "something_else": false
+       }
+      ],
+      "top_key": "A",
+      "top_named_key": "A",
+      "binary": true,
+      "mass": 0.9959745621908637,
+      "uncertainty": {
+       "top_named_prob": 0.9820137887548336,
+       "runner_up_key": "B",
+       "margin": 0.9640275775096672,
+       "norm_entropy": 0.12997928207064774,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.9640275775096672,
+       "display": "96.4%",
+       "method": "chance_top",
+       "k": 2,
+       "p_max": 0.9820137887548336
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 1
+      },
+      "timing_ms": 90
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has symptoms of uncomplicated cystitis and a positive urine dipstick for leukocyte esterase and nitrite, which is highly predictive of a bacterial urinary tract infection. In such cases, empirical antibiotic therapy is recommended without waiting for culture results. The absence of fever, flank pain, or vaginal discharge supports the diagnosis of uncomplicated cystitis rather than pyelonephritis or vaginitis. A short course of antibiotics is appropriate. The small probability for No reflects the rare possibility that the symptoms are not due to a bacterial infection or that the infection is resistant to the chosen antibiotic. Certainty is limited by the lack of a urine culture.",
+       "words": 106,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6198
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has symptoms of acute cystitis and a positive urine dipstick for leukocyte esterase and nitrite, which is highly predictive of a bacterial infection. In a nonpregnant woman with no signs of upper urinary tract infection or complications, empirical treatment is appropriate before culture results. A short course of antibiotics is recommended for uncomplicated cystitis. The small probability for No reflects the possibility that the patient may not respond to the initial empirical therapy or that the infection is not bacterial. Further information on the specific bacterial species and its antibiotic susceptibility would be needed to confirm the optimal treatment.",
+       "words": 101,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 5622
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has symptoms and dipstick findings consistent with uncomplicated cystitis. In such cases, empirical treatment is appropriate before culture results are available. The absence of fever, flank pain, or vaginal discharge supports this diagnosis and makes alternative diagnoses unlikely. A short course of antibiotics is recommended for uncomplicated cystitis. The patient's age and lack of pregnancy or recent urinary infections further support the diagnosis of uncomplicated cystitis. The absence of fever and flank pain makes pyelonephritis unlikely. The absence of vaginal discharge makes vaginitis or urethritis unlikely. The patient's temperature of 36.9 °C is normal. The urine dipstick shows leukocyte esterase and nitrite, which are consistent with a urinary tract infection. Therefore, a short course of empirical antibiotics is appropriate.",
+       "words": 121,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7721
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has a classic presentation of uncomplicated cystitis, with burning on urination, urinary frequency, and a positive urine dipstick for leukocyte esterase and nitrite. In the absence of fever, flank pain, or vaginal discharge, the probability of a bacterial urinary tract infection is high. Empirical antibiotics are appropriate before culture results are available. A short course of antibiotics is recommended for uncomplicated cystitis. The probability of a negative culture is low, but not zero, and the probability of a resistant organism is also low, but not zero. Therefore, a short course of empirical antibiotics is appropriate now, before culture results.",
+       "words": 101,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6059
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with classic symptoms of uncomplicated cystitis, including burning on urination and urinary frequency, without systemic signs of infection such as fever or flank pain. The urine dipstick shows leukocyte esterase and nitrite, which are highly suggestive of a bacterial urinary tract infection. In a healthy, non-pregnant woman with no recent history of urinary infections, these findings justify a short course of empirical antibiotics before culture results are available. The alternative, withholding antibiotics, is unlikely given the high probability of infection and the benefit of early treatment. Certainty is limited by the lack of culture results to confirm the pathogen and its antibiotic sensitivity.",
+       "words": 106,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6157
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has symptoms of acute cystitis and a urine dipstick positive for leukocyte esterase and nitrite, which are highly specific for bacterial urinary tract infection. In an otherwise healthy, nonpregnant woman with no risk factors for complicated infection, these findings support a diagnosis of uncomplicated cystitis. Empirical antibiotic treatment is appropriate before culture results are available to reduce symptoms and prevent progression. The small probability for No reflects the possibility of a false positive dipstick or an alternative diagnosis, such as urethritis or vulvovaginitis, though the absence of vaginal discharge makes these less likely. Certainty is limited by the lack of a urine culture to confirm the pathogen and its sensitivity.",
+       "words": 112,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6646
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.9820137887548336,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Urinalysis",
+        "why": "Most likely to change the leading answer (lab; model-suggested).",
+        "possible_results": [
+         {
+          "result": "leukocyte esterase positive, nitrite positive",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "leukocyte esterase positive, nitrite negative",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "leukocyte esterase negative, nitrite positive",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "leukocyte esterase negative, nitrite negative",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Cost tier 1 of 4 · result in about 30 min"
+       },
+       {
+        "rank": 2,
+        "test": "Urine culture",
+        "why": "Evaluated; below the reporting threshold (lab; model-suggested).",
+        "possible_results": [
+         {
+          "result": "positive",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "negative",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Cost tier 2 of 4 · result in about 48 h"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 12,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "computed",
+       "engine_kind": "multiclass",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 2,
+       "recommended": 1,
+       "excluded": 0,
+       "calls": {
+        "anchor": 1,
+        "forecast": 2,
+        "counterfactual": 8,
+        "other": 0,
+        "generation": 1,
+        "scoring": 11,
+        "total": 12
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 0.002346,
+       "seconds": 6.36
+      },
+      "timing_ms": 6367
+     }
+    }
+   ]
+  },
+  "sore-throat-open-differential": {
+   "label": "Sore throat · open differential",
+   "mode": "open",
+   "case": "A 7-year-old boy has a two-day history of fever, sore throat and painful swallowing, without cough or runny nose. Temperature 38.7 °C. The tonsils are swollen with white exudate, and the anterior cervical lymph nodes are enlarged and tender. No rash.",
+   "question": "What is the most likely diagnosis?",
+   "options": null,
+   "n": 5,
+   "runs": [
+    {
+     "config": "default",
+     "mode": "open",
+     "n": 5,
+     "candidates": {
+      "candidates": [
+       "Group A streptococcal pharyngitis",
+       "Viral pharyngitis",
+       "Infectious mononucleosis",
+       "Herpangina",
+       "Diphtheria"
+      ],
+      "generated": 5,
+      "dropped_duplicates": 0,
+      "dropped_reserved": 0,
+      "dropped_off_topic": 0,
+      "prompt_version": "studio-cand-2026-12-09.1",
+      "timing_ms": 1685
+     },
+     "request": {
+      "case": "A 7-year-old boy has a two-day history of fever, sore throat and painful swallowing, without cough or runny nose. Temperature 38.7 °C. The tonsils are swollen with white exudate, and the anterior cervical lymph nodes are enlarged and tender. No rash.",
+      "question": "What is the most likely diagnosis?",
+      "mode": "open",
+      "options": [
+       "Group A streptococcal pharyngitis",
+       "Viral pharyngitis",
+       "Infectious mononucleosis",
+       "Herpangina",
+       "Diphtheria"
+      ]
+     },
+     "decide": {
+      "mode": "open",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Group A streptococcal pharyngitis",
+        "prob": 0.9449464449243289,
+        "raw_prob": 0.9449464449243289,
+        "display": "94%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "Viral pharyngitis",
+        "prob": 0.00686750488091793,
+        "raw_prob": 0.00686750488091793,
+        "display": "0.7%",
+        "something_else": false
+       },
+       {
+        "key": "C",
+        "text": "Infectious mononucleosis",
+        "prob": 0.0189973224653814,
+        "raw_prob": 0.0189973224653814,
+        "display": "1.9%",
+        "something_else": false
+       },
+       {
+        "key": "D",
+        "text": "Herpangina",
+        "prob": 0.0025080792553745473,
+        "raw_prob": 0.0025080792553745473,
+        "display": "0.3%",
+        "something_else": false
+       },
+       {
+        "key": "E",
+        "text": "Diphtheria",
+        "prob": 0.0046979963059438825,
+        "raw_prob": 0.0046979963059438825,
+        "display": "0.5%",
+        "something_else": false
+       },
+       {
+        "key": "F",
+        "text": "Something else",
+        "prob": 0.02198265216805349,
+        "raw_prob": 0.02198265216805349,
+        "display": "2.2%",
+        "something_else": true
+       }
+      ],
+      "top_key": "A",
+      "top_named_key": "A",
+      "binary": false,
+      "mass": 0.9964921211563489,
+      "uncertainty": {
+       "top_named_prob": 0.9449464449243289,
+       "runner_up_key": "C",
+       "margin": 0.9259491224589474,
+       "norm_entropy": 0.16025212714254128,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.9339357339091947,
+       "display": "93.4%",
+       "method": "chance_top",
+       "k": 6,
+       "p_max": 0.9449464449243289
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 5
+      },
+      "timing_ms": 263
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's fever of 38.7 °C, exudative tonsillitis, tender anterior cervical lymphadenopathy, and absence of cough or rhinorrhea strongly support Group A streptococcal pharyngitis. Infectious mononucleosis remains plausible due to similar exudative pharyngitis and lymphadenopathy, though posterior cervical involvement is more typical. Viral pharyngitis is less likely given the absence of cough or runny nose. Herpangina is unlikely without characteristic vesicles or ulcers. Diphtheria is rare and typically presents with a gray pseudomembrane. Certainty is limited by the lack of a rapid antigen detection test or throat culture to confirm streptococcal infection and a heterophile antibody test to rule out infectious mononucleosis.",
+       "words": 102,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7381
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's fever, sore throat, painful swallowing, tonsillar exudate, and tender anterior cervical lymphadenopathy, without cough or rhinorrhea, strongly suggest Group A streptococcal pharyngitis. Viral pharyngitis is less likely due to the absence of cough and rhinorrhea. Infectious mononucleosis is possible but less likely given the acute onset and lack of splenomegaly or posterior cervical lymphadenopathy. Herpangina is unlikely without characteristic vesicles or ulcers. Diphtheria is rare and typically presents with a gray pseudomembrane. A rapid antigen detection test or throat culture would confirm Group A streptococcal pharyngitis and differentiate it from other causes.",
+       "words": 94,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6686
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's presentation is highly suggestive of Group A streptococcal pharyngitis, given the combination of fever, exudative tonsillitis, and tender anterior cervical lymphadenopathy in the absence of cough or rhinorrhea. Viral pharyngitis is less likely due to the absence of viral symptoms. Infectious mononucleosis is considered because of the exudative tonsillitis and lymphadenopathy, although the cervical lymphadenopathy in this case is localized to the anterior chain rather than posterior. Herpangina and diphtheria are unlikely given the clinical picture. Confirmation of the diagnosis requires a rapid antigen detection test or throat culture, which are not provided here.",
+       "words": 96,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6442
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's fever, exudative tonsillitis, and tender anterior cervical lymphadenopathy, in the absence of cough or rhinorrhea, strongly support Group A streptococcal pharyngitis. Viral pharyngitis is less likely due to the absence of cough and runny nose. Infectious mononucleosis remains a plausible alternative, as it can present with similar exudative pharyngitis and lymphadenopathy, although posterior cervical involvement is more characteristic. Herpangina is unlikely without characteristic vesicles or ulcers. Diphtheria is rare in vaccinated populations. A rapid antigen detection test or throat culture is necessary to confirm the diagnosis, as clinical findings alone cannot definitively distinguish between streptococcal and viral etiologies.",
+       "words": 100,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6882
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of fever, tonsillar exudate, tender anterior cervical lymphadenopathy, and the absence of cough or rhinorrhea strongly supports Group A streptococcal pharyngitis. Viral pharyngitis is less likely given the lack of cough and runny nose. Infectious mononucleosis remains plausible as it can present with similar exudative pharyngitis and lymphadenopathy, though posterior cervical involvement is more characteristic. Herpangina is unlikely without oral vesicles, and diphtheria is rare. The absence of a rash helps exclude scarlet fever. A rapid antigen detection test or throat culture is necessary to confirm the diagnosis and differentiate bacterial from viral or other causes.",
+       "words": 98,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6345
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has fever, exudative tonsillitis, and tender anterior cervical lymphadenopathy without cough or rhinorrhea, which strongly supports Group A streptococcal pharyngitis. The absence of cough and runny nose makes viral pharyngitis less likely. Infectious mononucleosis is a plausible differential due to exudative tonsillitis and lymphadenopathy, but the lack of posterior cervical lymphadenopathy, splenomegaly, or rash makes it less probable. Herpangina is unlikely given the absence of posterior pharyngeal vesicles, and diphtheria is rare. The diagnosis remains uncertain without a rapid antigen detection test or throat culture to confirm the presence of Group A streptococcus.",
+       "words": 95,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6590
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.9449464449243289,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Throat culture",
+        "why": "Most likely to change the leading answer (lab; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "positive",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "negative",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 2 of 4 for its kind"
+       },
+       {
+        "rank": 2,
+        "test": "Monospot test",
+        "why": "May also change the leading answer (lab; model-suggested, uncatalogued). Estimate may be unstable.",
+        "possible_results": [
+         {
+          "result": "positive",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "negative",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 2 of 4 for its kind"
+       },
+       {
+        "rank": 3,
+        "test": "Complete blood count with differential",
+        "why": "May also change the leading answer (lab; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "leukocytosis with lymphocytosis and atypical lymphocytes",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "leukocytosis with neutrophilia",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "normal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 2 of 4 for its kind"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 29,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "computed",
+       "engine_kind": "open",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 6,
+       "recommended": 3,
+       "excluded": 2,
+       "calls": {
+        "anchor": 1,
+        "forecast": 8,
+        "counterfactual": 19,
+        "other": 0,
+        "generation": 1,
+        "scoring": 28,
+        "total": 29
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 0.000962,
+       "seconds": 18.022
+      },
+      "timing_ms": 18030
+     }
+    },
+    {
+     "config": "open_n8",
+     "mode": "open",
+     "n": 8,
+     "candidates": {
+      "candidates": [
+       "Group A streptococcal pharyngitis",
+       "Infectious mononucleosis",
+       "Viral pharyngitis",
+       "Herpangina",
+       "Diphtheria",
+       "Acute retropharyngeal abscess",
+       "Acute epiglottitis",
+       "Acute tonsillitis"
+      ],
+      "generated": 8,
+      "dropped_duplicates": 0,
+      "dropped_reserved": 0,
+      "dropped_off_topic": 0,
+      "prompt_version": "studio-cand-2026-12-09.1",
+      "timing_ms": 2644
+     },
+     "request": {
+      "case": "A 7-year-old boy has a two-day history of fever, sore throat and painful swallowing, without cough or runny nose. Temperature 38.7 °C. The tonsils are swollen with white exudate, and the anterior cervical lymph nodes are enlarged and tender. No rash.",
+      "question": "What is the most likely diagnosis?",
+      "mode": "open",
+      "options": [
+       "Group A streptococcal pharyngitis",
+       "Infectious mononucleosis",
+       "Viral pharyngitis",
+       "Herpangina",
+       "Diphtheria",
+       "Acute retropharyngeal abscess",
+       "Acute epiglottitis",
+       "Acute tonsillitis"
+      ]
+     },
+     "decide": {
+      "mode": "open",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Group A streptococcal pharyngitis",
+        "prob": 0.8391269467942797,
+        "raw_prob": 0.8391269467942797,
+        "display": "84%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "Infectious mononucleosis",
+        "prob": 0.011443084174571957,
+        "raw_prob": 0.011443084174571957,
+        "display": "1.1%",
+        "something_else": false
+       },
+       {
+        "key": "C",
+        "text": "Viral pharyngitis",
+        "prob": 0.008832009854686435,
+        "raw_prob": 0.008832009854686435,
+        "display": "0.9%",
+        "something_else": false
+       },
+       {
+        "key": "D",
+        "text": "Herpangina",
+        "prob": 0.003948802898916349,
+        "raw_prob": 0.003948802898916349,
+        "display": "0.4%",
+        "something_else": false
+       },
+       {
+        "key": "E",
+        "text": "Diphtheria",
+        "prob": 0.003874118297868287,
+        "raw_prob": 0.003874118297868287,
+        "display": "0.4%",
+        "something_else": false
+       },
+       {
+        "key": "F",
+        "text": "Acute retropharyngeal abscess",
+        "prob": 0.0054785352427747696,
+        "raw_prob": 0.0054785352427747696,
+        "display": "0.5%",
+        "something_else": false
+       },
+       {
+        "key": "G",
+        "text": "Acute epiglottitis",
+        "prob": 0.002639101924966869,
+        "raw_prob": 0.002639101924966869,
+        "display": "0.3%",
+        "something_else": false
+       },
+       {
+        "key": "H",
+        "text": "Acute tonsillitis",
+        "prob": 0.12118470436395551,
+        "raw_prob": 0.12118470436395551,
+        "display": "12%",
+        "something_else": false
+       },
+       {
+        "key": "I",
+        "text": "Something else",
+        "prob": 0.0034726964479801893,
+        "raw_prob": 0.0034726964479801893,
+        "display": "0.3%",
+        "something_else": true
+       }
+      ],
+      "top_key": "A",
+      "top_named_key": "A",
+      "binary": false,
+      "mass": 0.9938613145485312,
+      "uncertainty": {
+       "top_named_prob": 0.8391269467942797,
+       "runner_up_key": "H",
+       "margin": 0.7179422424303241,
+       "norm_entropy": 0.27447550218754646,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.8190178151435646,
+       "display": "81.9%",
+       "method": "chance_top",
+       "k": 9,
+       "p_max": 0.8391269467942797
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 8
+      },
+      "timing_ms": 375
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The combination of fever, tonsillar exudate, and tender anterior cervical lymphadenopathy in the absence of cough or rhinorrhea strongly supports Group A streptococcal pharyngitis. Acute tonsillitis remains a plausible alternative as it encompasses various infectious etiologies with similar presentations. Viral pharyngitis and infectious mononucleosis are less likely given the lack of viral upper respiratory symptoms or systemic findings like hepatosplenomegaly. Herpangina, diphtheria, and epiglottitis are unlikely due to the absence of characteristic vesicles, pseudomembranes, or respiratory distress. Acute retropharyngeal abscess is considered unlikely without signs of airway compromise or neck stiffness. A rapid antigen test or throat culture is necessary to confirm the diagnosis and differentiate between these etiologies.",
+       "words": 109,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7527
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient presents with fever, sore throat, painful swallowing, tonsillar exudate, and tender anterior cervical lymphadenopathy, without cough or runny nose. These findings are highly suggestive of Group A streptococcal pharyngitis. Acute tonsillitis remains a plausible alternative, as it can present with similar clinical features. Infectious mononucleosis, viral pharyngitis, herpangina, and diphtheria are less likely given the specific clinical presentation. Acute retropharyngeal abscess and acute epiglottitis are unlikely but cannot be completely excluded. A rapid antigen detection test or throat culture is needed to confirm the diagnosis of Group A streptococcal pharyngitis and differentiate it from other causes of pharyngitis.",
+       "words": 100,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6943
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's fever, sore throat, painful swallowing, tonsillar exudate, and tender anterior cervical lymphadenopathy, combined with the absence of cough or rhinorrhea, strongly support Group A streptococcal pharyngitis. Acute tonsillitis remains plausible as it is a broader clinical diagnosis that includes streptococcal infection. Infectious mononucleosis and viral pharyngitis are less likely given the absence of cough, runny nose, or systemic symptoms like hepatosplenomegaly. Herpangina is unlikely without characteristic vesicles. Diphtheria is rare and typically presents with a thick pseudomembrane. Acute epiglottitis and retropharyngeal abscess are unlikely without signs of airway obstruction or neck stiffness. Confirmation requires a rapid antigen detection test or throat culture.",
+       "words": 104,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 7581
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's fever, sore throat, painful swallowing, tonsillar exudate, and tender anterior cervical lymphadenopathy, without cough or rhinorrhea, strongly suggest Group A streptococcal pharyngitis. Acute tonsillitis is also plausible as it is a clinical diagnosis of inflammation of the tonsils. Viral pharyngitis and infectious mononucleosis are less likely given the absence of cough, rhinorrhea, and generalized lymphadenopathy. Herpangina is unlikely because of the absence of oral vesicles. Acute epiglottitis and acute retropharyngeal abscess are unlikely because of the absence of drooling, stridor, and neck stiffness. Diphtheria is unlikely because of the absence of a thick gray pseudomembrane. A throat culture or rapid antigen detection test is needed to confirm the diagnosis.",
+       "words": 111,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 8022
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient has fever, sore throat, painful swallowing, tonsillar exudate, and tender anterior cervical lymphadenopathy, which are highly suggestive of Group A streptococcal pharyngitis. The absence of cough or runny nose further supports this diagnosis. Acute tonsillitis is a plausible alternative as it presents with similar symptoms. Infectious mononucleosis, viral pharyngitis, herpangina, diphtheria, acute retropharyngeal abscess, and acute epiglottitis are less likely given the clinical presentation. A rapid antigen detection test or throat culture would be needed to confirm the diagnosis of Group A streptococcal pharyngitis and rule out other causes.",
+       "words": 91,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6408
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The presence of fever, exudative tonsillitis, and tender anterior cervical lymphadenopathy, combined with the absence of cough or runny nose, strongly supports Group A streptococcal pharyngitis. Acute tonsillitis remains a plausible alternative as it is a descriptive diagnosis that may include streptococcal infection. Viral pharyngitis, infectious mononucleosis, and herpangina are less likely given the specific clinical pattern. Acute retropharyngeal abscess, acute epiglottitis, and diphtheria are rare and typically present with more severe systemic or respiratory distress. A rapid antigen detection test or throat culture is needed to confirm the diagnosis and distinguish bacterial from viral etiology.",
+       "words": 96,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 6506
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.8391269467942797,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Throat culture",
+        "why": "Most likely to change the leading answer (lab; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "positive",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "negative",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "medium",
+         "source": "thresholds",
+         "basis": [
+          "uncertainty_reduction"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 2 of 4 for its kind"
+       },
+       {
+        "rank": 2,
+        "test": "Monospot test",
+        "why": "May also change the leading answer (lab; model-suggested, uncatalogued). Estimate may be unstable.",
+        "possible_results": [
+         {
+          "result": "positive",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "negative",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 2 of 4 for its kind"
+       },
+       {
+        "rank": 3,
+        "test": "Complete blood count with differential",
+        "why": "May also change the leading answer (lab; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "leukocytosis with neutrophilia",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "leukocytosis with lymphocytosis",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "leukocytosis with atypical lymphocytes",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "normal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 2 of 4 for its kind"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 30,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "computed",
+       "engine_kind": "open",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 6,
+       "recommended": 3,
+       "excluded": 2,
+       "calls": {
+        "anchor": 1,
+        "forecast": 8,
+        "counterfactual": 20,
+        "other": 0,
+        "generation": 1,
+        "scoring": 29,
+        "total": 30
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 0.000133,
+       "seconds": 22.629
+      },
+      "timing_ms": 22636
+     }
+    }
+   ]
+  }
+ }
+}

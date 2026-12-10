@@ -1577,6 +1577,18 @@ fieldset.field > legend.label + * { clear: both; }
   background: var(--warn-bg);
   border-radius: var(--r-pill);
 }
+/* demo build with recorded outputs: a replayed model output (the simulated ones keep .mock-chip) */
+.rec-chip {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--val-high-ink);
+  background: var(--val-high-bg);
+  border-radius: var(--r-pill);
+}
 .inline-link {
   padding: 0;
   border: 0;
