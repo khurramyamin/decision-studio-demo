@@ -283,8 +283,19 @@ kbd {
 .brand {
   grid-area: brand;
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
   min-width: 0;
+}
+
+/* Authors, after the wordmark; wraps below it on narrow screens */
+.byline {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .wordmark {
