@@ -13,7 +13,7 @@
  * Static demo build: DEMO_BUILD (below) is switched on by the demo build, which loads demo-mock.js first; the six
  * API calls are then answered in the browser by that simulated backend and nothing is fetched. Off (the studio's
  * own page), every call goes to the studio server. A demo build that ships recorded outputs (demo-recorded.json)
- * replays the model's real responses for the fictional samples: those runs carry backend 'recorded' and are labelled
+ * replays the model's real responses for the sample questions: those runs carry backend 'recorded' and are labelled
  * "Recorded output of <model>"; every other run is simulated and labelled so (/api/config's demo_recording says a
  * recording is loaded; without one the demo behaves exactly as before).
  */
@@ -263,43 +263,82 @@ const VOI_REASON = {
   disabled: 'VOI is turned off (voi.enabled: false).',
 };
 
-// Fictional, hand-written demo cases (offered in every mode; each is labelled by its scenario). No real patient or
-// benchmark text. Exported for the tests (every sample's simulated top answer is a named option).
+// Sample questions from published medical question sets (offered in every mode; each is labelled by its scenario):
+// eight exam-style multiple-choice cases and two research questions (yes / no / maybe). For this page each question
+// was split into a case and a question and stray formatting characters were removed; the text is otherwise
+// unchanged. The static demo credits the sources in its footer and README. Exported for the tests (every sample's
+// simulated top answer is a named option) and read by the sample recorder (the demo replays the model's recorded
+// outputs for exactly these inputs).
 export const SAMPLES = [
   {
-    label: 'Fever & cough',
+    label: 'Flank pain with daily aspirin',
     mode: 'given',
-    case: 'Fictional demo patient, written for this prototype: a 58-year-old with two days of productive cough, fever to 38.9 C and right-sided pleuritic chest pain. Heart rate 108, respiratory rate 24, SpO2 91% on room air. Crackles at the right base. White cell count 15.2 x10^9/L. No chest imaging yet.',
-    question: 'What is the most likely diagnosis?',
-    options: ['Community-acquired pneumonia', 'Pulmonary embolism', 'Acute bronchitis', 'Heart failure'],
+    case: 'A 48-year-old woman with chronic tension headaches comes to the physician because of several episodes of bilateral flank pain and reddish urine within the past month. Current medications include aspirin, which she takes almost daily for headaches. Her temperature is 37.4°C (99.3°F) and her blood pressure is 150/90 mm Hg. Physical examination shows costovertebral tenderness to percussion bilaterally. Laboratory studies show a hemoglobin concentration of 10.2 g/dL and serum creatinine concentration of 2.4 mg/dL. Urine studies show:\nUrine\nProtein\n3+\nRBC > 16/hpf\nWBC 2/hpf\nThere are no casts or dysmorphic RBCs visualized on microscopic analysis of the urine.',
+    question: 'Which of the following is the most likely underlying cause of this patient\'s hematuria?',
+    options: ['Tubular lumen obstruction by protein casts', 'Necrotizing inflammation of the renal glomeruli', 'Bacterial infection of the renal parenchyma', 'Vasoconstriction of the medullary vessels', 'None of the above', 'I don\'t know or cannot answer'],
   },
   {
-    label: 'Chest pain · differential',
+    label: 'Down syndrome · weakness and unsteadiness',
     mode: 'given',
-    case: 'A 58-year-old man has had 90 minutes of heavy central chest pressure spreading to the jaw, with sweating and nausea. He smokes and takes medication for hypertension. Pulse 102, blood pressure 148/90, SpO2 97% on room air. The ECG shows ST elevation in leads II, III and aVF with reciprocal ST depression in aVL. The first troponin is pending.',
-    question: 'What is the most likely diagnosis?',
-    options: ['Inferior ST-elevation myocardial infarction', 'Acute aortic dissection', 'Acute pericarditis', 'Pulmonary embolism'],
+    case: 'A 40-year-old woman with Down syndrome comes to the physician for the evaluation of fatigue, progressive clumsiness when using her hands, and difficulty walking for 3 months. During this period, the patient has had several episodes of dizziness as well as double vision. She also reports that she has lost control of her bladder on several occasions lately. She has not had any trauma or weight changes. She lives with her sister and works as a cashier in a local retail store. She takes no medications. Her vital signs are within normal limits. On mental status examination, she is oriented to person and place only. There is moderate weakness of the upper and lower extremities. Sensory examination shows no abnormalities. Deep tendon reflexes are 3+ bilaterally. Babinski\'s sign is present bilaterally.',
+    question: 'Which of the following would most likely improve this patient\'s symptoms?',
+    options: ['Administration of botulism antitoxin', 'Surgical fusion of C1/C2', 'Administration of methylprednisolone', 'Administration of pyridostigmine', 'None of the above', 'I don\'t know or cannot answer'],
   },
   {
-    label: '30-day readmission · yes/no',
+    label: 'Variceal bleed · after treatment',
     mode: 'given',
-    case: 'Fictional demo patient: a 79-year-old woman is ready for discharge after five days in hospital for worsening heart failure, her third admission this year. She lives alone, takes eleven daily medicines and has moderate chronic kidney disease. Her weight is back to her usual dry weight. No follow-up appointment has been booked yet.',
-    question: 'Will she be readmitted to hospital within 30 days of discharge?',
-    options: ['Yes', 'No'],
+    case: 'A 57-year-old female with a past medical history of alcoholism presents to the emergency room vomiting bright red blood. She is accompanied by her partner, who reports that she had been complaining of black and tarry stools for the past several days. Vital signs are temperature 37 degrees celsius, heart rate 141 beats per minute, blood pressure 90/60, respiratory rate 20, and oxygen saturation 99% on room air. On physical examination, she has splenomegaly and a positive fluid wave. The remainder of her examination is within normal limits. The patient is stabilized with intravenous fluids, and her blood pressure improves. Subsequent emergent upper endoscopy reveals bleeding from the submucosal veins in the lower 1/3 of the esophagus, but no gastric bleed. In the endoscopy suite she also receives IV octreotide.',
+    question: 'After intervention and resolution of her acute bleed, which of the following pharmacologic agents is indicated?',
+    options: ['Phentolamine', 'Prazosin', 'Nifedipine', 'Nadalol', 'None of the above', 'I don\'t know or cannot answer'],
   },
   {
-    label: 'Urinary infection · yes/no',
+    label: 'Pale toddler after bloody diarrhoea',
     mode: 'given',
-    case: 'A 34-year-old woman reports three days of burning on urination and urinary frequency. No fever, flank pain or vaginal discharge. She is not pregnant and has had no urinary infections in the past year. Temperature 36.9 °C. Urine dipstick: leukocyte esterase positive, nitrite positive.',
-    question: 'Is a short course of empirical antibiotics appropriate now, before culture results?',
-    options: ['Yes', 'No'],
+    case: 'A 2-year-old boy is brought to the physician for evaluation of pallor and increasing lethargy for 2 days. One week ago, he experienced abdominal pain, vomiting, and bloody diarrhea that have since subsided. The patient\'s father states that they returned early from a 6-week roadtrip in Mexico because of these symptoms. His parents have been giving him oral rehydration solution. His immunizations are up-to-date. He appears pale. His temperature is 38.4°C (101.1°F), pulse is 130/min, respirations are 35/min, and blood pressure is 95/50 mm Hg. Examination shows scleral icterus. The abdomen is soft and nontender; there is no rebound or guarding. Bowel sounds are hyperactive. The remainder of the examination shows no abnormalities. Laboratory studies show:\nHemoglobin 8.5 g/dL\nMean corpuscular volume 94 μm3\nLeukocyte count 18,000/mm3\nPlatelet count 45,000/mm3\nProthrombin time 12 sec\nPartial thromboplastin time 34 sec\nSerum\nUrea nitrogen 28 mg/dL\nCreatinine 1.6 mg/dL\nBilirubin\nTotal 2.5 mg/dL\nDirect 0.1 mg/dL\nLactate dehydrogenase 1658 U/L\nA blood smear shows schistocytes.',
+    question: 'Which of the following is the most likely diagnosis?',
+    options: ['Henoch-Schönlein Purpura', 'Thrombotic thrombocytopenic purpura', 'Hemolytic uremic syndrome', 'Immune thrombocytopenic purpura', 'None of the above', 'I don\'t know or cannot answer'],
   },
   {
-    label: 'Sore throat · open differential',
-    mode: 'open',
-    case: 'A 7-year-old boy has a two-day history of fever, sore throat and painful swallowing, without cough or runny nose. Temperature 38.7 °C. The tonsils are swollen with white exudate, and the anterior cervical lymph nodes are enlarged and tender. No rash.',
-    question: 'What is the most likely diagnosis?',
-    n: 5,
+    label: 'Recurrent infections · silver hair',
+    mode: 'given',
+    case: 'A 6-month-old boy presents to a pediatrician for the evaluation of recurrent bacterial infections. He has a history of a variety of bacterial infections since birth. Physical examination reveals light-colored skin with silver-colored hair. The pediatrician suspects an immunodeficiency disorder and decides to order several tests. Study of the boy’s neutrophils reveals that they contain large cytoplasmic vacuoles. Genetic studies show a mutation in the LYST gene.',
+    question: 'Which of the following is the most likely diagnosis in this patient?',
+    options: ['Acquired immunodeficiency syndrome (AIDS)', 'Common variable immunodeficiency', 'Chediak-Higashi syndrome', 'Leukocyte adhesion deficiency–1', 'None of the above', 'I don\'t know or cannot answer'],
+  },
+  {
+    label: 'Pelvic bulge · older woman',
+    mode: 'given',
+    case: 'A 79-year-old woman comes to the physician because of a 1-month history of difficulty starting urination and a vague sensation of fullness in the pelvis. Pelvic speculum examination in the lithotomy position shows a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough.',
+    question: 'Which of the following is the most likely cause of this patient\'s symptoms?',
+    options: ['Vaginal rhabdomyosarcoma', 'Cystocele', 'Rectocele', 'Uterine leiomyomata', 'None of the above', 'I don\'t know or cannot answer'],
+  },
+  {
+    label: 'Upper abdominal pain · heavy drinker',
+    mode: 'given',
+    case: 'A 40-year old man presents to the clinic with vague upper abdominal pain that has been worsening for the last several days. He says that he often gets similar pain but less severe and that it worsens with meals. The pain sometimes radiates to his back. He recently lost 15 kg (33.6 lb) of weight secondary to his lack of appetite since his last visit 2 months ago. He admits to drinking alcohol almost every night since the age of 17. His temperature is 37.0° C (98.6°F), respirations are 15/min, pulse is 67/min, and blood pressure is 122/98 mm Hg. Physical examination reveals moderate epigastric tenderness. An abdominal CT scan reveals calcifications as shown by the white arrows.',
+    question: 'Which of the following organs is affected in this patient?',
+    options: ['Pancreas', 'Jejunum', 'Duodenum', 'Gall bladder', 'None of the above', 'I don\'t know or cannot answer'],
+  },
+  {
+    label: 'Mood episodes over years',
+    mode: 'given',
+    case: 'A 35-year-old woman presents to a psychiatrist for an initial consultation. She reports that for the past 3 years, she has experienced several periods of depressed mood. The episodes do not coincide with any specific life events and seem to resolve after 4-6 weeks. During these episodes, she experiences a depressed mood, sleep disturbances, and a poor appetite, but she at times is able to enjoy spending time with her children and husband but other times she is distressed and cannot enjoy time with them. Upon further questioning, she also reports experiencing occasional episodes of elevated mood over the past ten years. During these episodes, she is very productive at her work as a lawyer and requires less sleep than usual. Her past medical history is notable for obesity, type I diabetes mellitus, and rheumatoid arthritis. She is on insulin and takes methotrexate. She smokes marijuana occasionally. Her temperature is 99.2°F (37.3°C), blood pressure is 124/80 mmHg, pulse is 78/min, and respirations are 17/min. On exam, she is quiet with a flattened affect, but is cooperative and answers questions thoroughly.',
+    question: 'Which of the following is the most likely diagnosis in this patient?',
+    options: ['Bipolar I disorder', 'Cyclothymic disorder', 'Persistent depressive disorder', 'Schizoaffective disorder', 'None of the above', 'I don\'t know or cannot answer'],
+  },
+  {
+    label: 'Eye melanoma radiotherapy · research question',
+    mode: 'given',
+    case: 'PURPOSE: To show the results of treating posterior uveal melanomas with 106Ru plaque beta-ray radiotherapy and to review and discuss the literature concerning the optimal apical dose prescription (100 vs. 160 Gy).\n\nMETHODS AND MATERIALS: Forty-eight patients with uveal melanomas (median height 3.85 mm + 1 mm sclera) were treated with ruthenium plaques. The median apical dose was 120 Gy, the median scleral dose 546 Gy.\n\nRESULTS: After 5.8 years of follow-up, the overall 5-year survival rate was 90%, the disease specific 5-year survival rate was 92% (3 patients alive with metastasis). Six percent received a second ruthenium application, 10% of the eyes had to be enucleated. Local control was achieved in 90% of the patients with conservative therapy alone. Central or paracentral tumors showed 50% of the pretherapeutic vision after 4 years, and 80% of the vision was preserved in those with peripheral tumors. The main side effects were mostly an uncomplicated retinopathy (30%); macular degeneration or scarring led to poor central vision in 30% of cases.',
+    question: 'Does escalation of the apical dose change treatment outcome in beta-radiation of posterior choroidal melanomas with 106Ru plaques?',
+    options: ['yes', 'no', 'maybe'],
+  },
+  {
+    label: 'Breast reconstruction and chemotherapy · research question',
+    mode: 'given',
+    case: 'BACKGROUND: Immediate breast reconstruction (IBR) provides psychological benefit to many early breast cancer patients however concerns persist regarding its potential impact on chemotherapy delivery. We investigated the association between IBR, complications and adjuvant chemotherapy delivery.\n\nMETHOD: Retrospective analysis of patients in an academic breast service, who underwent mastectomy, with or without reconstruction, and received adjuvant chemotherapy.\n\nRESULTS: Comparisons were made between 107 patients who received IBR and 113 who received mastectomy alone. Those receiving IBR were on average younger, with lower body mass index (BMI) and better prognoses. Overall complication rates were comparable (mastectomy alone: 45.1% versus IBR: 35.5%, p = 0.2). There was more return to surgery in the IBR group with 11.5% of tissue expanders requiring removal, whilst more seromas occurred in the mastectomy group. There was no significant difference in the median time to chemotherapy.',
+    question: 'Does immediate breast reconstruction compromise the delivery of adjuvant chemotherapy?',
+    options: ['yes', 'no', 'maybe'],
   },
 ];
 
@@ -428,7 +467,7 @@ function isMockRun(run) {
   return S.cfg.backend === 'mock';
 }
 
-/** Demo build only: whether a result is a RECORDED output (the model's real response to a fictional sample, replayed
+/** Demo build only: whether a result is a RECORDED output (the model's real response to a sample question, replayed
  *  by demo-mock.js; backend 'recorded'). */
 function isRecordedRun(run) {
   return !!(run && run.decide && run.decide.backend === 'recorded');
@@ -465,7 +504,7 @@ function recordedChip(p = {}) {
   const r = demoRecording() || {};
   const bits = ['answer-probability readout', ordersNote(p) || 'options in the given order', 'thinking off'];
   if (r.recorded_at) bits.push(`recorded ${String(r.recorded_at).slice(0, 10)}`);
-  return h('span', { class: 'rec-chip', title: `The model's real output for this fictional sample (${bits.join('; ')}), replayed in your browser.` },
+  return h('span', { class: 'rec-chip', title: `The model's real output for this sample question (${bits.join('; ')}), replayed in your browser.` },
     `Recorded output of ${modelName()}`);
 }
 
@@ -702,7 +741,7 @@ function applyConfig() {
   E.footerLocal.replaceChildren();
   if (DEMO_BUILD) {
     E.footerLocal.textContent = demoRecording(c)
-      ? `Demo build: the fictional samples show recorded outputs of ${modelName(c)}; anything else is simulated in your browser. Nothing you enter is sent anywhere.`
+      ? `Demo build: the sample questions show recorded outputs of ${modelName(c)}; anything else is simulated in your browser. Nothing you enter is sent anywhere.`
       : 'Demo build: runs entirely in your browser with a simulated model. Nothing you enter is sent anywhere.';
   } else {
     // (live server only: not part of the demo build)
@@ -747,7 +786,7 @@ function renderStatus() {
       // the page's one "Demo" badge (no separate MOCK pill next to the model name)
       state = 'mock'; text = 'Demo';
       title = !DEMO_BUILD ? 'Demo mode (mock backend): numbers are not from a model.'
-        : demoRecording() ? `Demo mode: the fictional samples show recorded outputs of ${modelName()}; anything else is simulated in your browser.`
+        : demoRecording() ? `Demo mode: the sample questions show recorded outputs of ${modelName()}; anything else is simulated in your browser.`
           : 'Demo mode: a simulated model runs in your browser; numbers are not from a model.';
     } else if (st === 'ok') {
       state = 'ok'; text = 'Connected';
@@ -866,7 +905,7 @@ function renderProv() {
   add('Model', modelName(c), false, true);   // its own full-width row: the name is never broken across lines
   add('Backend', c.backend !== 'mock' ? 'live model server'
     : !DEMO_BUILD ? 'mock (numbers are not from a model)'
-      : demoRecording(c) ? 'demo: recorded outputs for the fictional samples; anything else simulated in your browser'
+      : demoRecording(c) ? 'demo: recorded outputs for the sample questions; anything else simulated in your browser'
         : 'demo: simulated in your browser (numbers are not from a model)');
   add('Readout', `answer probability · ${p.thinking ? 'thinking on' : 'thinking off'}`);
   add('Candidates', p.candidate_prompt_version, true);
@@ -1340,13 +1379,15 @@ function applyServerFieldErrors(e) {
 }
 
 // ----- Samples, clear, undo -----
-/** The fictional samples offered above the form: SAMPLES, preceded by the mock backend's own sample when it is not
- *  one of them. */
+/** The sample questions offered above the form: SAMPLES (from published medical question sets), preceded on the
+ *  studio's own page with the mock backend by that backend's own fictional sample when it is not one of them. The
+ *  demo build offers SAMPLES only (its simulated backend reports the same fictional sample; the demo's chips are the
+ *  sample questions, in their order). */
 function samples() {
   const srv = S.cfg.mock && S.cfg.mock.sample;
   const ok = srv && typeof srv.case === 'string' && typeof srv.question === 'string'
     && Array.isArray(srv.options) && srv.options.length >= 2;
-  if (!ok || SAMPLES.some((x) => x.case === srv.case)) return SAMPLES;
+  if (DEMO_BUILD || !ok || SAMPLES.some((x) => x.case === srv.case)) return SAMPLES;
   const label = typeof srv.label === 'string' && srv.label.trim() ? srv.label.trim() : 'Fictional sample';
   return [{ label, mode: 'given', case: srv.case, question: srv.question, options: srv.options.map(String) }, ...SAMPLES];
 }
@@ -1363,7 +1404,7 @@ function renderSamplePicks() {
     for (const host of hosts) {
       const fromSummary = host === E.summaryPicks;
       host.replaceChildren(...list.map((x, i) => {
-        const b = h('button', { type: 'button', class: 'chip-btn sample-pick', title: `Load the fictional sample “${x.label}”` }, x.label);
+        const b = h('button', { type: 'button', class: 'chip-btn sample-pick', title: `Load the sample question “${x.label}”` }, x.label);
         b.addEventListener('click', () => loadSample(i, { fromSummary }));
         return b;
       }));
@@ -1419,7 +1460,7 @@ function offerUndo(text, snap) {
   });
 }
 
-/** Loads sample ``idx`` (a chip), or the next one in turn (the "Try a fictional sample case" button). Input of the
+/** Loads sample ``idx`` (a chip), or the next one in turn (the "Try a sample question" button). Input of the
  *  person's own is never lost: it is kept for Undo (the "Replaced your case" toast), as Clear does. */
 function loadSample(idx = null, { fromSummary = false } = {}) {
   const list = samples();
@@ -1445,15 +1486,15 @@ function loadSample(idx = null, { fromSummary = false } = {}) {
   renderStale();
   renderSamplePicks();
   renderSamples();
-  E.sampleBtn.title = `Loaded fictional sample ${i + 1} of ${list.length}: ${s.label}`;
+  E.sampleBtn.title = `Loaded sample question ${i + 1} of ${list.length}: ${s.label}`;
   if (fromSummary) {
     // The clicked chip was in the summary card, now hidden: keep focus on the same chip in the form's samples box.
     const twin = E.samplePicks && E.samplePicks.children[i];
     if (twin) twin.focus({ preventScroll: true });
     E.samples.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
-  if (own) offerUndo('Replaced your case with a fictional sample', S.undo);
-  announce(`Fictional sample loaded: ${s.label}.`);
+  if (own) offerUndo('Replaced your case with a sample question', S.undo);
+  announce(`Sample question loaded: ${s.label}.`);
 }
 
 function clearAll() {

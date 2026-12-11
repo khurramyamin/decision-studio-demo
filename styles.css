@@ -576,7 +576,7 @@ fieldset.field > legend.label + * { clear: both; }
   white-space: nowrap;
 }
 
-/* ----- Fictional samples: the first thing in the form (an empty-state callout until the form has content) ----- */
+/* ----- Sample questions: the first thing in the form (an empty-state callout until the form has content) ----- */
 .samples {
   margin: 0 0 28px;
   padding: 14px 16px 16px;

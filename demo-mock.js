@@ -16,7 +16,7 @@
  * except, in a build that ships one, reading this folder's own demo-recorded.json.
  *
  * Recorded outputs (optional; the studio's sample recorder writes demo-recorded.json, the static build ships it and
- * names it in <meta name="demo-recorded">): the studio server's real responses for the fictional samples. A
+ * names it in <meta name="demo-recorded">): the studio server's real responses for the page's sample questions. A
  * request whose inputs match a recorded one exactly (case, question, mode and options for /api/decide; case,
  * question and n for /api/candidates; after the server's whitespace strip) gets the recorded response; the run's
  * rationale (by attempt) and testing suggestions are then the recorded ones too. A replayed /api/decide carries
