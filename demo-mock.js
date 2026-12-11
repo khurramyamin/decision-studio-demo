@@ -2,16 +2,28 @@
  * which loads this module before app.js and switches app.js's DEMO_BUILD flag on; the studio's own page never
  * loads it.
  *
- * It answers the page's six API calls (config, health, candidates, decide, rationale, testing) with the studio's
- * mock backend logic, ported line for line, so the demo shows the same deterministic simulated numbers as the
- * local mock:
+ * It answers the page's seven API calls (config, health, candidates, decide, rationale, testing, evidence) with the
+ * studio's mock backend logic, ported line for line, so the demo shows the same deterministic simulated numbers as
+ * the local mock:
  * * probabilities: gamma(0.6) draws, normalized, from a Mersenne Twister seeded with
  *   sha256("mode|case|question|options") (Python-compatible, so the local mock gives the same values);
  * * open differential: "Mock candidate 1..n" plus "Something else";
  * * rationale: a fixed three-sentence template naming the leading answer and the runner-up;
- * * testing: "Mock test 1..3", a small Bayesian toy whose result probabilities, if-result distributions, chance of
+ * * testing: "Example test 1..3 (simulated)", a small Bayesian toy whose result probabilities, if-result distributions, chance of
  *   changing the leading answer and relative uncertainty reduction all follow from the displayed probabilities,
  *   rated High / Medium / Low with the configured value bands.
+ * * evidence ("Cite evidence": the model revises the shown rationale with cited PubMed evidence): never simulated
+ *   and never searched from here. A recorded sample run replays its recorded revision only for the rationale it
+ *   revised: the request's rationale_attempt must be the recorded one (a recording keeps one revision per attempt:
+ *   ``evidence`` is either one response, for its ``rationale_attempt`` or attempt 0, or {attempt: response}) and,
+ *   when the recording echoes original_text, the request's rationale_text must be that text (whitespace aside).
+ *   Anything else answers state "disabled" at once (evidence search needs the full version, which searches PubMed on
+ *   the server; this page never goes online). /api/config reports evidence.enabled only when the recording carries
+ *   at least one revision, so a demo without one shows no "Cite evidence" button. A recorded revision replays with
+ *   its major-flaw check and re-estimate (``flaw`` / ``adjusted``) as recorded; the "disabled" answer carries an
+ *   unchecked flaw ({checked: false, p_major_flaw: null, flagged: false}) and no re-estimate.
+ * * survey figures: the simulation never consults US national health survey data, so a simulated /api/decide says
+ *   ``lookup: {used: false, note: null}``; a recorded one replays its own ``lookup`` (the page shows its note).
  * Nothing here is a model. Nothing leaves the page: no storage, results live in memory only, and no network request
  * except, in a build that ships one, reading this folder's own demo-recorded.json.
  *
@@ -19,7 +31,7 @@
  * names it in <meta name="demo-recorded">): the studio server's real responses for the page's sample questions. A
  * request whose inputs match a recorded one exactly (case, question, mode and options for /api/decide; case,
  * question and n for /api/candidates; after the server's whitespace strip) gets the recorded response; the run's
- * rationale (by attempt) and testing suggestions are then the recorded ones too. A replayed /api/decide carries
+ * rationale (by attempt), testing suggestions and cited rationale (when recorded) are then the recorded ones too. A replayed /api/decide carries
  * backend 'recorded' (the page labels it "Recorded output of <model>"); anything else is simulated as above, and
  * /api/config gains ``demo_recording`` (the page labels the rest "Simulated"). No recording, or one that does not
  * parse: everything exactly as without it.
@@ -36,6 +48,7 @@ export const DEMO_CONFIG = {
     candidate_prompt_version: 'studio-cand-2026-12-09.1', rationale_prompt_version: 'studio-rat-2026-12-09.1',
   },
   rationale: { mode: 'separate', max_tokens: 200, include_numbers: false, numbers_policy: 'strip_sentence' },
+  evidence: { enabled: true, max_tokens: 320, max_queries: 4, max_articles: 8, simulated: true },
   voi: {
     enabled: true, available: true, entry_point: 'mock', reason: null, error_class: null, trigger: 'always',
     gate_top_prob: 0.8, allow_override: true, max_suggestions: 3, timeout_s: 45.0, max_model_calls: 40,
@@ -68,8 +81,16 @@ export const DEMO_CONFIG = {
 };
 
 // Simulated latency per stage (ms), as the local mock: the page shows its loading states.
-const LATENCY_MS = { candidates: 600, decide: 600, rationale: 1200, voi: 900 };
-// "Mock test 1..5": (likelihood separation, which alternative it separates from the leader: 0 = runner-up, ...)
+const LATENCY_MS = { candidates: 600, decide: 600, rationale: 1200, voi: 900, evidence: 900 };
+// "Cite evidence" outside a recorded sample run: the demo never searches PubMed (= app.js EVIDENCE_TEXT for the code)
+const EVIDENCE_OFFLINE = Object.freeze({
+  code: 'evidence_offline_demo',
+  reason: 'Evidence search is not available in this demo: it needs to search PubMed online, and this page never goes online.',
+});
+// The simulation never consults survey figures, and the offline evidence answer checks no flaw (the server's shapes).
+const NO_LOOKUP = Object.freeze({ used: false, note: null });
+const NO_FLAW = Object.freeze({ checked: false, p_major_flaw: null, flagged: false });
+// "Example test 1..5 (simulated)": (likelihood separation, which alternative it separates from the leader: 0 = runner-up, ...)
 const MOCK_TESTS = [[0.38, 0], [0.22, 0], [0.14, 1], [0.08, 0], [0.03, 2]];
 const SOMETHING_ELSE = 'Something else';
 const RESERVED = new Set(['something else', 'other', 'others', 'none of the above']);
@@ -463,12 +484,12 @@ function mockSuggestions(probs, options, topK) {
     const altT = texts.get(keys[target]) ?? keys[target];
     out.push({
       rank: n,
-      test: `Mock test ${n}`,
-      why: `A mock result that would separate ${leadT} from ${altT} (mock data, not a model).`,
+      test: `Example test ${n} (simulated)`,
+      why: `An illustrative result that would help tell ${leadT} from ${altT} (simulated, not from the model).`,
       possible_results: results,
       p_top_changes: round6(pChange),
       uncertainty_reduction: h0 > 0 ? round6(Math.max(0, (h0 - hAfter) / h0)) : 0,
-      cost_note: `Mock cost note ${n}: bedside, minutes`,
+      cost_note: 'Example: bedside test, result in minutes',
     });
   });
   return out;
@@ -576,6 +597,23 @@ function decideKey(c, q, mode, opts) { return JSON.stringify([c, q, mode, opts])
 function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
 function clone(x) { return JSON.parse(JSON.stringify(x)); }
 
+/** A run's recorded evidence (``r.evidence``) -> {attempt: response}: one response (it has a state) is for its
+ *  rationale_attempt, else attempt 0; an object of responses keyed "0".."5" as it is. Anything else: {}. */
+export function evidenceByAttempt(ev) {
+  if (!isObj(ev)) return {};
+  if (typeof ev.state === 'string') {
+    const a = ev.rationale_attempt == null ? 0 : ev.rationale_attempt;
+    return Number.isInteger(a) && a >= 0 && a <= MAX_RATIONALE_ATTEMPT ? { [String(a)]: ev } : {};
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(ev)) {
+    if (/^[0-5]$/.test(k) && isObj(v) && typeof v.state === 'string') out[k] = v;
+  }
+  return out;
+}
+
+function sameText(a, b) { return String(a).replace(/\s+/g, ' ').trim() === String(b).replace(/\s+/g, ' ').trim(); }
+
 /** A parsed demo-recorded.json -> {meta, candidates: Map, decides: Map, labels} (the replay index), or null when it
  *  is not a usable recording (then everything is simulated, exactly as without one). A run whose parts do not fit
  *  together (an open run whose candidates are not its options, a decide response with another option count) is
@@ -587,6 +625,7 @@ export function indexRecording(data) {
   const candidates = new Map();
   const decides = new Map();
   const labels = [];
+  let evidence = 0;                // replayable runs that carry a recorded cited rationale
   for (const s of Object.values(data.samples)) {
     if (!isObj(s) || !Array.isArray(s.runs)) continue;
     let used = false;
@@ -606,12 +645,13 @@ export function indexRecording(data) {
         candidates.set(candidatesKey(c, qq, r.n), r.candidates);
       }
       decides.set(decideKey(c, qq, q.mode, opts), r);
+      if (Object.keys(evidenceByAttempt(r.evidence)).length) evidence += 1;
       used = true;
     }
     if (used && typeof s.label === 'string') labels.push(s.label);
   }
   if (!decides.size) return null;
-  return { meta, candidates, decides, labels };
+  return { meta, candidates, decides, labels, evidence };
 }
 
 /** The recorded rationale for a "Try again" attempt: that attempt's, else the nearest recorded one below it, else
@@ -759,6 +799,9 @@ export function createDemoServer({ latencyScale = 1, recording = null } = {}) {
 
   function configResponse() {
     const out = clone(cfg);
+    // "Cite evidence" is offered only when the recording carries at least one recorded cited rationale: the demo
+    // never searches PubMed, so without one every click could only answer "disabled"
+    out.evidence.enabled = !!(rec && rec.evidence > 0);
     if (rec) {
       const m = rec.meta;
       out.demo_recording = {
@@ -827,6 +870,7 @@ export function createDemoServer({ latencyScale = 1, recording = null } = {}) {
       confidence: confidenceInfo(rows),
       calibration: { method: 'identity', applied: false },
       protocol: { readout: 'answer_probability', thinking: false, prompt_variant: 'eval' },
+      lookup: { ...NO_LOOKUP },
       timing_ms: Math.round(now() - t0),
     };
   }
@@ -851,6 +895,32 @@ export function createDemoServer({ latencyScale = 1, recording = null } = {}) {
     };
     if (!text) return { ...base, state: 'withheld', timing_ms: Math.round(now() - t0) };
     return { ...base, state: 'ok', text, words: text.split(/\s+/).filter(Boolean).length, timing_ms: Math.round(now() - t0) };
+  }
+
+  async function evidence(body, signal) {
+    const t0 = now();
+    const { run } = verify(body);
+    // the rationale to revise: its text (the one the page shows) and its "Try again" attempt
+    const attempt = body.rationale_attempt == null ? 0 : body.rationale_attempt;
+    const fields = [];
+    if (!Number.isInteger(attempt) || attempt < 0 || attempt > MAX_RATIONALE_ATTEMPT) {
+      fields.push({ field: 'rationale_attempt', problem: Number.isInteger(attempt) && attempt < 0 ? 'too_small' : Number.isInteger(attempt) ? 'too_large' : 'invalid' });
+    }
+    if (body.rationale_text != null && typeof body.rationale_text !== 'string') fields.push({ field: 'rationale_text', problem: 'invalid' });
+    if (fields.length) throw new DemoError('invalid_input', 422, fields);
+    // a recorded revision replays only for the attempt (and rationale text) it revised
+    const hit = run.recorded ? evidenceByAttempt(run.recorded.evidence)[String(attempt)] : null;
+    if (hit && (typeof hit.original_text !== 'string' || typeof body.rationale_text !== 'string'
+      || sameText(hit.original_text, body.rationale_text))) {
+      await sleep('evidence', signal);
+      return { ...clone(hit), run_id: run.rid };
+    }
+    // the offline answer comes at once: no simulated "Searching PubMed…" for a search that never happens
+    return {
+      run_id: run.rid, state: 'disabled', text: null, references: [], queries: [],
+      searched: { articles_found: 0, articles_read: 0 }, code: EVIDENCE_OFFLINE.code, reason: EVIDENCE_OFFLINE.reason,
+      flaw: { ...NO_FLAW }, adjusted: null, timing_ms: Math.round(now() - t0),
+    };
   }
 
   async function testing(body, signal) {
@@ -880,6 +950,7 @@ export function createDemoServer({ latencyScale = 1, recording = null } = {}) {
     'api/decide': ['POST', decide],
     'api/rationale': ['POST', rationale],
     'api/testing': ['POST', testing],
+    'api/evidence': ['POST', evidence],
   };
 
   async function request(path, body, signal) {

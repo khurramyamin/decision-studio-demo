@@ -759,8 +759,9 @@ fieldset.field > legend.label + * { clear: both; }
 .chip-btn {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding: 0 10px;
+  height: auto;                          /* a long label may wrap: the pill grows instead of overflowing */
+  min-height: 28px;
+  padding: 3px 10px;
   font-size: 13px;
   line-height: 20px;
   font-weight: 500;
@@ -1767,6 +1768,158 @@ mark.flagged {
 .panel p { margin: 4px 0 0; font-size: 15px; line-height: 22px; color: var(--ink-2); }
 .panel .panel-foot { margin-top: 8px; font-size: 13px; line-height: 20px; color: var(--ink-3); }
 
+/* ----- Rationale with cited evidence: a block under the rationale, set off by a rule; inline [n] markers link to the
+   numbered reference list, each with a PubMed link. Long titles, journals and queries wrap (no horizontal scroll). */
+.rat-actions { margin-top: 16px; }
+.btn[aria-disabled="true"] { opacity: .6; cursor: progress; }
+.evidence {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+.evidence-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.evidence-head h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.evidence-head h3:focus { outline: none; }
+.evidence-head h3:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.evidence-body { margin-top: 14px; }
+.ev-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-2);
+}
+.ev-text p { overflow-wrap: anywhere; }
+.cite { white-space: nowrap; color: var(--ink-2); font-size: .92em; }
+.cite-link,
+.ev-pubmed {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 2px;
+}
+.cite-link { padding: 2px 1px; margin: 0 -1px; border-radius: var(--r-sm); }   /* a taller tap target; no added horizontal space, so "[1,2]" reads unspaced */
+.cite-link:hover,
+.ev-pubmed:hover { color: var(--accent-hover); text-decoration-color: currentColor; }
+.ev-refs-h { margin-top: 18px; }
+.ev-refs {
+  margin: 8px 0 0;
+  padding-left: 28px;
+  max-width: 66ch;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--ink-2);
+}
+.ev-ref { scroll-margin-top: calc(var(--header-h) + 16px); overflow-wrap: anywhere; }
+.ev-ref::marker { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ev-ref:target,
+.ev-ref.is-target { background: var(--accent-soft); border-radius: var(--r-sm); }
+.ev-ref:focus { outline: none; }
+.ev-ref:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ev-ref-text { margin-right: 6px; }
+.ev-pubmed { font-size: 13px; white-space: nowrap; }
+/* study-type badge and year before each reference (themed tokens: readable in light and dark) */
+.ev-ref-tags { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-right: 6px; }
+.ev-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ev-year { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* "Show changes": the revision against the original rationale; added words underlined on a tint, removed words
+   struck through and muted (never colour alone) */
+.ev-diff-row { margin-top: 10px; }
+.ev-diff-toggle { border: 1px solid var(--rule-strong); }       /* a ghost button that still reads as a button */
+.ev-diff-toggle[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
+.ev-diff-legend { margin-top: 6px; }
+.ev-diff-text { white-space: pre-line; overflow-wrap: anywhere; }
+.ev-ins {
+  background: var(--accent-soft);
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+.ev-del {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--ink-2);
+}
+@media (forced-colors: active) {
+  .ev-ins { background: none; text-decoration-color: currentColor; }
+  .ev-del { text-decoration-color: currentColor; }
+}
+.ev-queries { overflow-wrap: anywhere; }
+/* Major-flaw check of the cited revision: a quiet note when none was found; when one was, a warning title and the
+   re-estimate beside the original probabilities (Original | With cited evidence | Change). The most likely answer in
+   each column is bold and announced ("most likely"); the change is written out in words, never colour alone. */
+.ev-flaw-none { display: flex; gap: 8px; align-items: flex-start; }
+.ev-flaw-none .icon { margin-top: 3px; flex: none; color: var(--ink-3); vertical-align: 0; }   /* neutral: no endorsement */
+.ev-flaw {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  max-width: 66ch;
+}
+.ev-flaw-title {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 600;
+  color: var(--warn);
+}
+.ev-flaw-title .icon { margin-top: 3px; flex: none; vertical-align: 0; }
+.ev-flaw .note { color: var(--ink-2); }
+.ev-flaw .table-wrap { margin-top: 10px; }
+.ev-adjust { background: var(--surface); border-radius: var(--r-sm); }
+.ev-adjust th[scope="row"] { font-weight: 400; color: var(--ink); }
+.num-table th.txt { overflow-wrap: break-word; hyphens: auto; min-width: 8em; }   /* option names break between words */
+.ev-adjust td.is-top { font-weight: 700; color: var(--ink); }
+.ev-adjust td.ev-change { font-family: var(--font-sans); color: var(--ink-2); }
+.ev-adjust .top-tag { display: block; font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 600; color: var(--ink-2); }
+/* phones: no sideways-scrolling table; the Change column goes (both values stay side by side) */
+@media (max-width: 480px) {
+  .ev-adjust .ev-change, .ev-adjust .ev-change-h { display: none; }
+}
+/* a simulated demo result: said above "Most likely", not only in a chip below the bars */
+.sim-banner { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; }
+.sim-banner .icon, .flaw-pointer .icon { margin-top: 3px; flex: none; vertical-align: 0; }
+.flaw-pointer { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; color: var(--ink-2); }
+/* the lookup note under the probabilities: the answer drew on US national health survey figures */
+.lookup-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; }
+.lookup-note .icon { margin-top: 3px; flex: none; color: var(--ink-3); vertical-align: 0; }
+
 /* ----- Further testing: a two-column list (suggestion | Value). No table, no grid lines, no vertical rules:
    rows are separated by space and at most a faint hairline. ----- */
 .sugg { margin: 0 -8px; }               /* row hover tints reach 8px past the text column on each side */
@@ -1878,7 +2031,7 @@ mark.flagged {
   line-height: 21px;
   color: var(--ink-2);
 }
-.res-name { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.res-name { font-weight: 600; color: var(--ink); overflow-wrap: break-word; }
 .res-prob { font-weight: 600; color: var(--ink); text-align: right; white-space: nowrap; }
 .res-shift { min-width: 0; overflow-wrap: anywhere; }
 .res-main { color: var(--ink); }
@@ -2050,6 +2203,8 @@ mark.flagged {
   .res-shift { grid-column: 1 / -1; }
   .section-head { flex-wrap: wrap; row-gap: 2px; }
   .section-meta { max-width: 100%; white-space: normal; }
+  .evidence-head { flex-wrap: wrap; row-gap: 2px; }
+  .ev-refs { padding-left: 24px; }
   .kv { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .kv dd { margin-bottom: 6px; }
 }
@@ -2163,4 +2318,9 @@ mark.flagged {
      Something else still account for 100% (an expanded list prints its rows instead) */
   .prob-more .more-btn[aria-expanded="false"] { display: flex !important; padding-left: 0; color: #000; pointer-events: none; }
   .more-btn .icon { display: none; }
+  /* the cited rationale prints with its reference list; links print as text (the PMID is in the copied result) */
+  .evidence { break-inside: avoid; }
+  .ev-flaw { break-inside: avoid; }
+  .cite-link, .ev-pubmed { color: #000; text-decoration: none; }
+  .ev-ref:target, .ev-ref.is-target { background: none; }
 }

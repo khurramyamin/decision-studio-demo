@@ -9,10 +9,10 @@
   <title>Decision Studio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231E6A73'/%3E%3Crect x='7' y='8.5' width='18' height='3' rx='1.5' fill='%23ffffff'/%3E%3Crect x='7' y='14.5' width='11' height='3' rx='1.5' fill='%23ffffff' fill-opacity='.8'/%3E%3Crect x='7' y='20.5' width='5' height='3' rx='1.5' fill='%23ffffff' fill-opacity='.6'/%3E%3C/svg%3E">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="demo-recorded" content="demo-recorded.json?v=581972005634">
-  <link rel="stylesheet" href="styles.css?v=445354992065">
-  <script type="module" src="demo-mock.js?v=201711518132"></script>
-  <script type="module" src="app.js?v=755562598330"></script>
+  <meta name="demo-recorded" content="demo-recorded.json?v=781779824216">
+  <link rel="stylesheet" href="styles.css?v=753267945397">
+  <script type="module" src="demo-mock.js?v=864173448253"></script>
+  <script type="module" src="app.js?v=230061448123"></script>
 </head>
 <body>
   <svg id="sprite" class="sprite" aria-hidden="true" focusable="false">
@@ -62,7 +62,7 @@
 
       <div class="popover" id="model-popover" role="dialog" aria-modal="false" aria-labelledby="model-popover-title" hidden>
         <div class="popover-head">
-          <p class="popover-title" id="model-popover-title">Model and protocol</p>
+          <p class="popover-title" id="model-popover-title">About the model</p>
           <button type="button" class="icon-btn" id="model-close" aria-label="Close">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>
           </button>
@@ -80,7 +80,7 @@
   </header>
 
   <div class="demo-banner" id="demo-banner" role="note">
-    <p>Live demo. The sample questions show recorded outputs of Proprietary Decision Model v1; anything else you enter is answered by a simulation in your browser. No data leaves this page.</p>
+    <p>Interactive demo. The sample questions show recorded outputs of Proprietary Decision Model v1; anything else you enter is answered by a simulation in your browser. No data leaves this page.</p>
   </div>
 
   <main id="main">
@@ -218,9 +218,21 @@
         </div>
         <p class="section-label">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>
-          <span>Model-generated explanation of the probabilities above. It can be incomplete or wrong and is not a verified clinical justification.</span>
+          <span id="rationale-label-text">Model-generated explanation of the probabilities above. It can be incomplete or wrong and is not a verified clinical justification.</span>
         </p>
         <div class="section-body" id="rationale-body"></div>
+
+        <section class="evidence" id="evidence" aria-labelledby="evidence-h" hidden>
+          <div class="evidence-head">
+            <h3 id="evidence-h" tabindex="-1">Rationale revised with cited evidence</h3>
+            <span class="section-meta" id="evidence-meta"></span>
+          </div>
+          <p class="section-label" id="evidence-label">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>
+            <span>The model revised the rationale above using PubMed abstracts it found for this case; the numbers refer to the references below. Check each source: the model can misread or overstate an abstract.</span>
+          </p>
+          <div class="evidence-body" id="evidence-body"></div>
+        </section>
       </section>
 
       <section class="block" id="tests" aria-labelledby="tests-h">
@@ -229,7 +241,7 @@
           <span class="section-meta" id="tests-meta"></span>
         </div>
         <p class="section-label">
-          <span>From the value-of-information system: each test is rated High, Medium or Low by how much its result could change the probabilities above. Select a row to see its possible results.</span>
+          <span>Each test is rated High, Medium or Low by how much its result could change the probabilities above. Select a row to see its possible results.</span>
         </p>
         <div class="section-body" id="tests-body"></div>
       </section>
@@ -240,8 +252,8 @@
 
   <footer class="site-footer">
     <p id="footer-protocol">Proprietary Decision Model v1</p>
-    <p id="footer-local">Demo build: the sample questions show recorded outputs of Proprietary Decision Model v1; anything else is simulated in your browser. Nothing you enter is sent anywhere.</p>
-    <p id="footer-credits">Sample questions are from MetaMedQA (Griot M et al., Nature Communications 2025; CC BY 4.0; built on MedQA, Jin D et al. 2020, MIT License) and PubMedQA (Jin Q et al., EMNLP 2019; MIT License). For this page each question was split into a case and a question and stray formatting characters were removed; the text is otherwise unchanged.</p>
+    <p id="footer-local">About this demo: the sample questions show recorded outputs of Proprietary Decision Model v1; anything else is simulated in your browser. Nothing you enter is sent anywhere.</p>
+    <p id="footer-credits">Sample questions are from MetaMedQA (Griot M et al., Nature Communications 2025; CC BY 4.0; built on MedQA, Jin D et al. 2020, MIT License) and PubMedQA (Jin Q et al., EMNLP 2019; MIT License). For this page each question was split into a case and a question, stray formatting characters were removed, the option 'None of the above' is shown as 'None of the listed options' and one misspelled drug name ('Nadalol') is corrected to 'Nadolol'; the text is otherwise unchanged.</p>
   </footer>
 
   <dialog class="sheet" id="shortcuts" aria-labelledby="shortcuts-title">

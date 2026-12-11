@@ -2,7 +2,12 @@
  *
  * Page flow (spec section 7): GET /api/config and /api/health on load; on submit, in open mode
  * POST /api/candidates first, then POST /api/decide, then /api/rationale and /api/testing in parallel
- * with the signed run_token. Each section fills its own reserved slot as its response arrives.
+ * with the signed run_token. Each section fills its own reserved slot as its response arrives. "Cite evidence"
+ * (under a rationale, when /api/config says evidence.enabled) POSTs /api/evidence with the same request and run
+ * token plus the shown rationale (rationale_text, rationale_attempt): the server searches PubMed with sanitised
+ * queries, re-ranks the abstracts and returns the model's revision of that rationale with "[1]" / "[2,3]" citations,
+ * the reference list (study type, year) and the original text it revised ("Show changes" diffs the two); the page
+ * never contacts PubMed itself (each reference only gets a link built from its PMID).
  *
  * Privacy: clinical data (case, question, options, results, rationale, suggestions, run tokens) lives
  * only in this module's memory. localStorage holds UI preferences only (PREF_KEYS). Nothing is written
@@ -10,7 +15,7 @@
  *
  * CSP (style-src 'self'): dynamic values are set through the CSSOM (el.style.*), never style="".
  *
- * Static demo build: DEMO_BUILD (below) is switched on by the demo build, which loads demo-mock.js first; the six
+ * Static demo build: DEMO_BUILD (below) is switched on by the demo build, which loads demo-mock.js first; the seven
  * API calls are then answered in the browser by that simulated backend and nothing is fetched. Off (the studio's
  * own page), every call goes to the studio server. A demo build that ships recorded outputs (demo-recorded.json)
  * replays the model's real responses for the sample questions: those runs carry backend 'recorded' and are labelled
@@ -96,11 +101,14 @@ export function isYesNo(texts) {
 }
 
 /** Margin between two unrounded probabilities, in percentage points. */
-export function marginPoints(diff) {
+export function marginPoints(diff, percentage = false) {
   const d = Math.max(0, Number(diff) || 0) * 100;
-  if (d < 1) return 'less than 1 point';
+  const unit = (one) => (percentage ? (one ? 'percentage point' : 'percentage points') : (one ? 'point' : 'points'));
+  if (d < 1) return `less than 1 ${unit(true)}`;
   const n = halfUp12(d);
-  return n === 1 ? '1 point' : `${n} points`;
+  // never "100": the probabilities themselves display ">99%", so the margin cannot honestly read as 100
+  if (n >= 100) return `more than 99 ${unit(false)}`;
+  return n === 1 ? `1 ${unit(true)}` : `${n} ${unit(false)}`;
 }
 
 /** Mirrors the server's option normalization: NFKC, casefold, punctuation to spaces, whitespace
@@ -144,11 +152,165 @@ export const API = Object.freeze({
   decide: 'api/decide',
   rationale: 'api/rationale',
   testing: 'api/testing',
+  evidence: 'api/evidence',
 });
+
+/** PubMed's public record page. The only external address the page knows: a reference links to PUBMED_URL + its
+ *  digits-only PMID + '/' (built here, never taken from a response); the page itself never fetches it. */
+const PUBMED_URL = 'https://pubmed.ncbi.nlm.nih.gov/';
+
+/** The PubMed link for a PMID, or null unless the PMID is 1 to 9 digits (anything else gets no link). */
+export function pubmedHref(pmid) {
+  const s = typeof pmid === 'number' && Number.isInteger(pmid) && pmid > 0 ? String(pmid) : pmid;
+  return typeof s === 'string' && /^[0-9]{1,9}$/.test(s) ? `${PUBMED_URL}${s}/` : null;
+}
+
+/** One reference as "Authors. Title. Journal. Year." (empty parts left out; no doubled full stop); ``year: false``
+ *  leaves the year out (the page shows it next to the study-type badge instead). */
+export function referenceLine(ref, { year = true } = {}) {
+  const r = ref && typeof ref === 'object' ? ref : {};
+  return ['authors', 'title', 'journal', ...(year ? ['year'] : [])]
+    .map((k) => (typeof r[k] === 'string' || typeof r[k] === 'number' ? String(r[k]).replace(/\s+/g, ' ').trim() : ''))
+    .filter(Boolean)
+    .map((p) => (/[.?!]$/.test(p) ? p : `${p}.`))
+    .join(' ');
+}
+
+/** The references of an evidence response that the page can show: objects with a positive integer n, first one per
+ *  n, in n order. */
+export function evidenceRefs(refs) {
+  const seen = new Set();
+  return (Array.isArray(refs) ? refs : [])
+    .filter((r) => r && typeof r === 'object' && Number.isInteger(r.n) && r.n > 0 && !seen.has(r.n) && seen.add(r.n))
+    .sort((a, b) => a.n - b.n);
+}
+
+/** Splits cited text into segments: {text} for prose, {cite: [n, ...]} for a marker whose numbers are references
+ *  (``valid``: the reference numbers). The server writes markers as "[1]" or "[2,3]" (sorted, comma, no space, no
+ *  ranges); older forms ("[1, 3]", "[2-4]") are still read. A segment's numbers are unique and sorted (the page
+ *  renders them "[2,3]"). Numbers that are not references are dropped from a marker; a marker with none left stays
+ *  as plain text. */
+export function citationSegments(text, valid) {
+  const ok = new Set(Array.isArray(valid) ? valid : []);
+  const s = String(text || '');
+  const out = [];
+  const re = /\[(\d{1,3}(?:\s*[,;\u2013-]\s*\d{1,3})*)\]/g;
+  let last = 0;
+  let m;
+  const push = (t) => {
+    if (!t) return;
+    if (out.length && out[out.length - 1].text != null) out[out.length - 1].text += t;
+    else out.push({ text: t });
+  };
+  while ((m = re.exec(s))) {
+    const nums = [];
+    for (const part of m[1].split(/\s*[,;]\s*/)) {
+      const r = part.split(/\s*[\u2013-]\s*/).map(Number);
+      if (r.length === 2 && r[1] > r[0] && r[1] - r[0] <= 20) for (let n = r[0]; n <= r[1]; n += 1) nums.push(n);
+      else for (const n of r) nums.push(n);
+    }
+    const keep = [...new Set(nums.filter((n) => ok.has(n)))].sort((a, b) => a - b);
+    push(s.slice(last, m.index));
+    if (keep.length) out.push({ cite: keep });
+    else push(m[0]);
+    last = m.index + m[0].length;
+  }
+  push(s.slice(last));
+  return out;
+}
+
+/** A citation marker as the page writes it: "[1]", "[2,3]" (sorted, unique, comma without a space, no ranges). */
+export function citationMarker(nums) {
+  return `[${[...new Set(nums)].sort((a, b) => a - b).join(',')}]`;
+}
+
+/** A reference's study type (the server's code: guideline, systematic_review, meta_analysis, rct, review, study /
+ *  other; spaces, hyphens and case ignored) -> {label, title} for its badge, or null when the reference carries no
+ *  study type (an unknown code reads "Study"). */
+const STUDY_TYPES = Object.freeze({
+  guideline: ['Guideline', 'Practice guideline'],
+  practice_guideline: ['Guideline', 'Practice guideline'],
+  systematic_review: ['Systematic review', 'Systematic review'],
+  meta_analysis: ['Meta-analysis', 'Meta-analysis'],
+  rct: ['RCT', 'Randomized controlled trial'],
+  randomized_controlled_trial: ['RCT', 'Randomized controlled trial'],
+  randomised_controlled_trial: ['RCT', 'Randomized controlled trial'],
+  review: ['Review', 'Review article'],
+  study: ['Study', 'Other study type'],
+  other: ['Study', 'Other study type'],
+});
+export function studyTypeBadge(t) {
+  if (typeof t !== 'string' || !t.trim()) return null;
+  const k = t.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const [label, title] = STUDY_TYPES[k] || STUDY_TYPES.study;
+  return { label, title };
+}
+
+/** A reference's publication year (4 digits, from a string or a number), or ''. */
+export function referenceYear(ref) {
+  const y = ref && (typeof ref.year === 'string' || typeof ref.year === 'number') ? String(ref.year).trim() : '';
+  const m = /^(\d{4})\b/.exec(y);
+  return m ? m[1] : '';
+}
+
+/** Word-level diff of ``before`` -> ``after``: [{op: 'eq' | 'ins' | 'del', text}], consecutive tokens of one kind
+ *  merged; every token keeps the whitespace that followed it (eq / ins from ``after``, del from ``before``), so the
+ *  eq + ins parts joined give ``after`` back (without leading space).
+ *  Tokens: a citation marker, a word (letters / digits with inner ' - . ,), or one other character. Longest common
+ *  subsequence over the tokens; past ``maxCells`` (very long texts) the whole text reads as replaced. */
+export function wordDiff(before, after, maxCells = 400000) {
+  const tok = (s) => {
+    const out = [];
+    const re = /(\[\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*\]|[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*|[^\s\p{L}\p{N}])(\s*)/gu;
+    let m;
+    const src = String(s == null ? '' : s).replace(/^\s+/, '');
+    while ((m = re.exec(src))) out.push({ t: m[1], ws: m[2] });
+    return out;
+  };
+  const a = tok(before);
+  const b = tok(after);
+  const ops = [];
+  if (a.length * b.length > maxCells) {
+    for (const x of a) ops.push(['del', x]);
+    for (const y of b) ops.push(['ins', y]);
+  } else {
+    // lcs[i][j]: the LCS length of a[i:] and b[j:] (one flat array)
+    const W = b.length + 1;
+    const lcs = new Uint32Array((a.length + 1) * W);
+    for (let i = a.length - 1; i >= 0; i -= 1) {
+      for (let j = b.length - 1; j >= 0; j -= 1) {
+        lcs[i * W + j] = a[i].t === b[j].t ? lcs[(i + 1) * W + j + 1] + 1 : Math.max(lcs[(i + 1) * W + j], lcs[i * W + j + 1]);
+      }
+    }
+    let i = 0;
+    let j = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i].t === b[j].t) { ops.push(['eq', b[j]]); i += 1; j += 1; }
+      else if (lcs[(i + 1) * W + j] >= lcs[i * W + j + 1]) { ops.push(['del', a[i]]); i += 1; }
+      else { ops.push(['ins', b[j]]); j += 1; }
+    }
+    for (; i < a.length; i += 1) ops.push(['del', a[i]]);
+    for (; j < b.length; j += 1) ops.push(['ins', b[j]]);
+  }
+  const out = [];
+  for (const [op, x] of ops) {
+    const text = x.t + x.ws;
+    if (out.length && out[out.length - 1].op === op) out[out.length - 1].text += text;
+    else out.push({ op, text });
+  }
+  return out;
+}
 
 /** Build-time flag: true only in the static demo build (its build script switches this one line on and loads
  *  demo-mock.js before this module). The studio's own page leaves it false: nothing below changes for it. */
 const DEMO_BUILD = true;
+
+/** The clinician-facing view (the demo is for clinicians). On in the demo build: the page never
+ *  shows how the probabilities are produced (readout, thinking, option-order averaging), prompt modes or versions,
+ *  calibration / confidence method names or testing-engine details, in page text, tooltips, aria labels, the Details
+ *  panel or the copied result; what remains is said in clinical language. The studio's own page (off) keeps the
+ *  technical details. */
+const CLINICIAN_VIEW = DEMO_BUILD;
 
 // ===========================================================================
 // Constants
@@ -170,6 +332,7 @@ const DEFAULT_CONFIG = {
   model: { name: 'Proprietary Decision Model', version: 'v1', label: 'Proprietary Decision Model v1' },
   protocol: { readout: 'answer_probability', thinking: false, candidate_prompt_version: null, rationale_prompt_version: null },
   rationale: { mode: 'separate', max_tokens: 200, include_numbers: false, numbers_policy: 'strip_sentence' },
+  evidence: { enabled: false }, // the "Cite evidence" button shows only when /api/config says enabled
   voi: {
     enabled: true, available: false, entry_point: null, reason: null, trigger: 'always', gate_top_prob: 0.8,
     allow_override: true, max_suggestions: 3, timeout_s: 45, max_model_calls: 40,
@@ -245,6 +408,10 @@ const CONF_TIP_TAIL = 'Describes how the model spreads its probability, not how 
 const CONF_METHOD = { chance_top: 'chance-corrected top probability', entropy: 'normalized entropy' };
 // The method in a word, on the line itself: screen readers hear it on screen and paper prints it (no tooltip there).
 const CONF_QUAL = { chance_top: 'chance-corrected', entropy: 'entropy-based' };
+// Clinician view: what the number means, not how it is computed (no method name on the line or in the tooltip).
+const CONF_TIP_CLINICAL = 'How concentrated the probability is on a single answer: 0% means it is spread evenly '
+  + 'across all the options, 100% means it is all on one answer. It shows how decided the model is, not how likely '
+  + 'it is to be right.';
 
 const RAT_CODE_TEXT = {
   timeout: 'timeout',
@@ -252,6 +419,30 @@ const RAT_CODE_TEXT = {
   upstream_error: 'server error',
   model_not_served: 'model not served',
   context_too_long: 'case too long for a rationale',
+};
+
+// Cited rationale (/api/evidence): plain-language text for its stable codes (empty / error / disabled).
+const EVIDENCE_TEXT = {
+  evidence_disabled: 'Evidence search is turned off in the configuration (evidence.enabled: false).',
+  evidence_offline_demo: 'Evidence search is not available in this demo: it needs to search PubMed online, and this page never goes online.',
+  evidence_no_articles: "PubMed returned no articles for the model's searches, so no cited rationale was written.",
+  evidence_no_valid_citations: 'Articles were found, but the model’s revision did not cite any of them, so no cited version is shown. The probabilities and rationale above are unaffected.',
+  evidence_no_supported_citations: "None of the revision's citations were supported by the abstracts they cited, so its text is not shown.",
+  evidence_no_queries: "The model didn't produce a usable PubMed search for this case.",
+  evidence_withheld: 'The cited rationale stated probabilities for the answers throughout, so it was withheld (rationale.include_numbers: false).',
+  evidence_unparsable: "The model's response couldn't be read.",
+  evidence_network: "PubMed could not be reached from the computer running Decision Studio, or it did not return a usable answer. Check its internet connection.",
+  timeout: 'The model or PubMed did not answer in time.',
+  upstream_unreachable: "Can't reach the model server.",
+  upstream_error: 'The model server returned an error.',
+  model_not_served: 'The model server does not list the configured model.',
+  context_too_long: 'The case and the retrieved abstracts are too long for the model.',
+  studio_unreachable: "Can't reach Decision Studio's own server.",
+};
+// Clinician view: the same messages without the configuration keys they name.
+const EVIDENCE_TEXT_CLINICAL = {
+  evidence_disabled: 'Evidence search is turned off.',
+  evidence_withheld: 'The cited rationale stated probabilities for the answers throughout, so it was withheld.',
 };
 
 const VOI_NAMES = ['studio_suggestions', 'suggest_tests', 'recommend_tests', 'rank_tests', 'suggest',
@@ -265,66 +456,67 @@ const VOI_REASON = {
 
 // Sample questions from published medical question sets (offered in every mode; each is labelled by its scenario):
 // eight exam-style multiple-choice cases and two research questions (yes / no / maybe). For this page each question
-// was split into a case and a question and stray formatting characters were removed; the text is otherwise
-// unchanged. The static demo credits the sources in its footer and README. Exported for the tests (every sample's
-// simulated top answer is a named option) and read by the sample recorder (the demo replays the model's recorded
-// outputs for exactly these inputs).
+// was split into a case and a question and stray formatting characters were removed; the option 'None of the above'
+// is written 'None of the listed options' and one misspelled drug name ('Nadalol') is corrected to 'Nadolol' (the
+// model sees that wording too; the credits say so); the text is otherwise unchanged. The static demo credits the
+// sources in its footer and README. Exported for the tests (every sample's simulated top answer is a named option)
+// and read by the sample recorder (the demo replays the model's recorded outputs for exactly these inputs).
 export const SAMPLES = [
   {
     label: 'Pelvic bulge · older woman',
     mode: 'given',
     case: 'A 79-year-old woman comes to the physician because of a 1-month history of difficulty starting urination and a vague sensation of fullness in the pelvis. Pelvic speculum examination in the lithotomy position shows a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough.',
     question: 'Which of the following is the most likely cause of this patient\'s symptoms?',
-    options: ['Vaginal rhabdomyosarcoma', 'Cystocele', 'Rectocele', 'Uterine leiomyomata', 'None of the above', 'I don\'t know or cannot answer'],
+    options: ['Vaginal rhabdomyosarcoma', 'Cystocele', 'Rectocele', 'Uterine leiomyomata', 'None of the listed options', 'I don\'t know or cannot answer'],
   },
   {
     label: 'Flank pain with daily aspirin',
     mode: 'given',
     case: 'A 48-year-old woman with chronic tension headaches comes to the physician because of several episodes of bilateral flank pain and reddish urine within the past month. Current medications include aspirin, which she takes almost daily for headaches. Her temperature is 37.4°C (99.3°F) and her blood pressure is 150/90 mm Hg. Physical examination shows costovertebral tenderness to percussion bilaterally. Laboratory studies show a hemoglobin concentration of 10.2 g/dL and serum creatinine concentration of 2.4 mg/dL. Urine studies show:\nUrine\nProtein\n3+\nRBC > 16/hpf\nWBC 2/hpf\nThere are no casts or dysmorphic RBCs visualized on microscopic analysis of the urine.',
     question: 'Which of the following is the most likely underlying cause of this patient\'s hematuria?',
-    options: ['Tubular lumen obstruction by protein casts', 'Necrotizing inflammation of the renal glomeruli', 'Bacterial infection of the renal parenchyma', 'Vasoconstriction of the medullary vessels', 'None of the above', 'I don\'t know or cannot answer'],
+    options: ['Tubular lumen obstruction by protein casts', 'Necrotizing inflammation of the renal glomeruli', 'Bacterial infection of the renal parenchyma', 'Vasoconstriction of the medullary vessels', 'None of the listed options', 'I don\'t know or cannot answer'],
   },
   {
     label: 'Down syndrome · weakness and unsteadiness',
     mode: 'given',
     case: 'A 40-year-old woman with Down syndrome comes to the physician for the evaluation of fatigue, progressive clumsiness when using her hands, and difficulty walking for 3 months. During this period, the patient has had several episodes of dizziness as well as double vision. She also reports that she has lost control of her bladder on several occasions lately. She has not had any trauma or weight changes. She lives with her sister and works as a cashier in a local retail store. She takes no medications. Her vital signs are within normal limits. On mental status examination, she is oriented to person and place only. There is moderate weakness of the upper and lower extremities. Sensory examination shows no abnormalities. Deep tendon reflexes are 3+ bilaterally. Babinski\'s sign is present bilaterally.',
     question: 'Which of the following would most likely improve this patient\'s symptoms?',
-    options: ['Administration of botulism antitoxin', 'Surgical fusion of C1/C2', 'Administration of methylprednisolone', 'Administration of pyridostigmine', 'None of the above', 'I don\'t know or cannot answer'],
+    options: ['Administration of botulism antitoxin', 'Surgical fusion of C1/C2', 'Administration of methylprednisolone', 'Administration of pyridostigmine', 'None of the listed options', 'I don\'t know or cannot answer'],
   },
   {
     label: 'Variceal bleed · after treatment',
     mode: 'given',
     case: 'A 57-year-old female with a past medical history of alcoholism presents to the emergency room vomiting bright red blood. She is accompanied by her partner, who reports that she had been complaining of black and tarry stools for the past several days. Vital signs are temperature 37 degrees celsius, heart rate 141 beats per minute, blood pressure 90/60, respiratory rate 20, and oxygen saturation 99% on room air. On physical examination, she has splenomegaly and a positive fluid wave. The remainder of her examination is within normal limits. The patient is stabilized with intravenous fluids, and her blood pressure improves. Subsequent emergent upper endoscopy reveals bleeding from the submucosal veins in the lower 1/3 of the esophagus, but no gastric bleed. In the endoscopy suite she also receives IV octreotide.',
     question: 'After intervention and resolution of her acute bleed, which of the following pharmacologic agents is indicated?',
-    options: ['Phentolamine', 'Prazosin', 'Nifedipine', 'Nadalol', 'None of the above', 'I don\'t know or cannot answer'],
+    options: ['Phentolamine', 'Prazosin', 'Nifedipine', 'Nadolol', 'None of the listed options', 'I don\'t know or cannot answer'],
   },
   {
     label: 'Pale toddler after bloody diarrhoea',
     mode: 'given',
     case: 'A 2-year-old boy is brought to the physician for evaluation of pallor and increasing lethargy for 2 days. One week ago, he experienced abdominal pain, vomiting, and bloody diarrhea that have since subsided. The patient\'s father states that they returned early from a 6-week roadtrip in Mexico because of these symptoms. His parents have been giving him oral rehydration solution. His immunizations are up-to-date. He appears pale. His temperature is 38.4°C (101.1°F), pulse is 130/min, respirations are 35/min, and blood pressure is 95/50 mm Hg. Examination shows scleral icterus. The abdomen is soft and nontender; there is no rebound or guarding. Bowel sounds are hyperactive. The remainder of the examination shows no abnormalities. Laboratory studies show:\nHemoglobin 8.5 g/dL\nMean corpuscular volume 94 μm3\nLeukocyte count 18,000/mm3\nPlatelet count 45,000/mm3\nProthrombin time 12 sec\nPartial thromboplastin time 34 sec\nSerum\nUrea nitrogen 28 mg/dL\nCreatinine 1.6 mg/dL\nBilirubin\nTotal 2.5 mg/dL\nDirect 0.1 mg/dL\nLactate dehydrogenase 1658 U/L\nA blood smear shows schistocytes.',
     question: 'Which of the following is the most likely diagnosis?',
-    options: ['Henoch-Schönlein Purpura', 'Thrombotic thrombocytopenic purpura', 'Hemolytic uremic syndrome', 'Immune thrombocytopenic purpura', 'None of the above', 'I don\'t know or cannot answer'],
+    options: ['Henoch-Schönlein Purpura', 'Thrombotic thrombocytopenic purpura', 'Hemolytic uremic syndrome', 'Immune thrombocytopenic purpura', 'None of the listed options', 'I don\'t know or cannot answer'],
   },
   {
     label: 'Recurrent infections · silver hair',
     mode: 'given',
     case: 'A 6-month-old boy presents to a pediatrician for the evaluation of recurrent bacterial infections. He has a history of a variety of bacterial infections since birth. Physical examination reveals light-colored skin with silver-colored hair. The pediatrician suspects an immunodeficiency disorder and decides to order several tests. Study of the boy’s neutrophils reveals that they contain large cytoplasmic vacuoles. Genetic studies show a mutation in the LYST gene.',
     question: 'Which of the following is the most likely diagnosis in this patient?',
-    options: ['Acquired immunodeficiency syndrome (AIDS)', 'Common variable immunodeficiency', 'Chediak-Higashi syndrome', 'Leukocyte adhesion deficiency–1', 'None of the above', 'I don\'t know or cannot answer'],
+    options: ['Acquired immunodeficiency syndrome (AIDS)', 'Common variable immunodeficiency', 'Chediak-Higashi syndrome', 'Leukocyte adhesion deficiency–1', 'None of the listed options', 'I don\'t know or cannot answer'],
   },
   {
     label: 'Upper abdominal pain · heavy drinker',
     mode: 'given',
     case: 'A 40-year old man presents to the clinic with vague upper abdominal pain that has been worsening for the last several days. He says that he often gets similar pain but less severe and that it worsens with meals. The pain sometimes radiates to his back. He recently lost 15 kg (33.6 lb) of weight secondary to his lack of appetite since his last visit 2 months ago. He admits to drinking alcohol almost every night since the age of 17. His temperature is 37.0° C (98.6°F), respirations are 15/min, pulse is 67/min, and blood pressure is 122/98 mm Hg. Physical examination reveals moderate epigastric tenderness. An abdominal CT scan reveals calcifications as shown by the white arrows.',
     question: 'Which of the following organs is affected in this patient?',
-    options: ['Pancreas', 'Jejunum', 'Duodenum', 'Gall bladder', 'None of the above', 'I don\'t know or cannot answer'],
+    options: ['Pancreas', 'Jejunum', 'Duodenum', 'Gall bladder', 'None of the listed options', 'I don\'t know or cannot answer'],
   },
   {
-    label: 'Mood episodes over years',
+    label: 'Chest pain on exertion · walks with crutches',
     mode: 'given',
-    case: 'A 35-year-old woman presents to a psychiatrist for an initial consultation. She reports that for the past 3 years, she has experienced several periods of depressed mood. The episodes do not coincide with any specific life events and seem to resolve after 4-6 weeks. During these episodes, she experiences a depressed mood, sleep disturbances, and a poor appetite, but she at times is able to enjoy spending time with her children and husband but other times she is distressed and cannot enjoy time with them. Upon further questioning, she also reports experiencing occasional episodes of elevated mood over the past ten years. During these episodes, she is very productive at her work as a lawyer and requires less sleep than usual. Her past medical history is notable for obesity, type I diabetes mellitus, and rheumatoid arthritis. She is on insulin and takes methotrexate. She smokes marijuana occasionally. Her temperature is 99.2°F (37.3°C), blood pressure is 124/80 mmHg, pulse is 78/min, and respirations are 17/min. On exam, she is quiet with a flattened affect, but is cooperative and answers questions thoroughly.',
-    question: 'Which of the following is the most likely diagnosis in this patient?',
-    options: ['Bipolar I disorder', 'Cyclothymic disorder', 'Persistent depressive disorder', 'Schizoaffective disorder', 'None of the above', 'I don\'t know or cannot answer'],
+    case: 'A 58-year-old woman comes to the physician because of intermittent painful retrosternal dullness for 4 weeks. The pain is recurrent and occurs when she exerts herself or when she is outside during cold weather. She also experiences shortness of breath and palpitations during these episodes. The symptoms resolve spontaneously when she stops or sits down for a while. Over the past few days, the episodes have increased in frequency. She has hypertension, type 2 diabetes mellitus, and osteoarthritis. Her left leg was amputated below the knee after a motorcycle accident 25 years ago. She is currently waiting for a new prosthesis and walks with crutches. Current medications include captopril, glyburide, and ibuprofen. She does not smoke or drink alcohol. Her pulse is 88/min, respirations are 20/min, and blood pressure is 144/90 mm Hg. Cardiac examination shows no abnormalities. An x-ray of the chest shows no abnormalities. An ECG shows a normal sinus rhythm without any signs of ischemia. Serum cardiac markers are within the reference range.',
+    question: 'Which of the following is the most appropriate next step in diagnosis?',
+    options: ['Myocardial perfusion scan under pharmacological stress', 'Upper endoscopy', 'Coronary angiography', 'Echocardiography at rest', 'None of the listed options', 'I don\'t know or cannot answer'],
   },
   {
     label: 'Eye melanoma radiotherapy · research question',
@@ -480,7 +672,9 @@ function demoRecording(c = S.cfg) {
   return r && typeof r === 'object' ? r : null;
 }
 
-const SIMULATED_LABEL = 'Simulated (demo build cannot run the model)';
+const SIMULATED_LABEL = 'Simulated: this demo shows real model output only for the sample questions';
+// Above "Most likely" on a simulated demo result: it must not read like a real answer (clinician review)
+const SIMULATED_BANNER = 'Simulated result, not from the model. This demo shows real model output only for the sample questions, unedited.';
 
 /** The model as the page names it: the configured display name and version (display.model_name /
  *  display.model_version via /api/config). The page never learns anything else about the model. */
@@ -494,24 +688,91 @@ function modelName(c = S.cfg) {
 
 function modelLabel(run = S.run) {
   if (isRecordedRun(run)) return `recorded output of ${modelName()}`;
-  if (isMockRun(run)) return demoRecording() ? 'simulated (demo build cannot run the model)' : 'mock backend';
+  if (isMockRun(run)) return demoRecording() || CLINICIAN_VIEW ? 'simulated, not from the model' : 'mock backend';
   return modelName();
 }
 
-/** The chip under the probabilities of a recorded run (demo build). Its tooltip describes THIS run: option orders
- *  averaged only when its own protocol says so (yes / no questions keep the given order). */
-function recordedChip(p = {}) {
+/** The chip under the probabilities of a recorded run (demo build). Its tooltip says what the run is in plain words
+ *  (the model's own output for this sample, when it was recorded), never how it was produced. */
+function recordedChip() {
   const r = demoRecording() || {};
-  const bits = ['answer-probability readout', ordersNote(p) || 'options in the given order', 'thinking off'];
-  if (r.recorded_at) bits.push(`recorded ${String(r.recorded_at).slice(0, 10)}`);
-  return h('span', { class: 'rec-chip', title: `The model's real output for this sample question (${bits.join('; ')}), replayed in your browser.` },
+  const when = r.recorded_at ? `, recorded ${String(r.recorded_at).slice(0, 10)}` : '';
+  return h('span', { class: 'rec-chip', title: `The model's actual output for this sample question${when}, replayed in your browser.` },
     `Recorded output of ${modelName()}`);
+}
+
+/** The exact-value tooltip of a probability ("p = 0.12345") on the studio's own page; none in the clinician view
+ *  (the displayed percentage is the value a clinician reads). */
+function pTitle(p, prefix = 'p') {
+  return CLINICIAN_VIEW ? null : `${prefix} = ${fixed(p, 5)}`;
+}
+
+/** A decide response's survey-data note: the server's plain-language sentence, only when the answer used US national
+ *  health survey figures ({used: true, note}); null otherwise. The page never sees how the figures were looked up. */
+export function lookupNote(d) {
+  const l = d && typeof d === 'object' ? d.lookup : null;
+  if (!l || typeof l !== 'object' || l.used !== true || typeof l.note !== 'string') return null;
+  const t = l.note.replace(/\s+/g, ' ').trim();
+  return t || null;
+}
+
+/** An evidence response's major-flaw check as the page uses it: {checked, flagged, p} (p: the model's probability that
+ *  the cited evidence reveals a major flaw in the original reasoning, or null), or null when it was not checked. */
+export function flawCheck(d) {
+  const f = d && typeof d === 'object' ? d.flaw : null;
+  if (!f || typeof f !== 'object' || f.checked !== true) return null;
+  const p = Number(f.p_major_flaw);
+  return { checked: true, flagged: f.flagged === true, p: f.p_major_flaw != null && Number.isFinite(p) ? p : null };
+}
+
+/** The re-estimated probabilities of a flagged evidence response, matched to the original options by key, in the
+ *  original's order: [{key, text, before, after, beforeDisplay, afterDisplay}] plus the two top keys; null when there
+ *  is no re-estimate, the check did not flag a major flaw, or the re-estimate does not cover the same options. */
+export function adjustedRows(decide, ev) {
+  const fc = flawCheck(ev);
+  const a = ev && typeof ev === 'object' ? ev.adjusted : null;
+  if (!fc || !fc.flagged || !a || typeof a !== 'object' || !Array.isArray(a.options)) return null;
+  const orig = (decide && Array.isArray(decide.options) ? decide.options : []).map((o, i) => ({
+    key: o.key || LETTERS[i], text: String(o.text ?? ''), prob: num(o.prob), display: o.display || fmtPct(num(o.prob)),
+  }));
+  const adj = new Map();
+  for (const o of a.options) {
+    if (o && typeof o.key === 'string' && Number.isFinite(Number(o.prob)) && !adj.has(o.key)) adj.set(o.key, o);
+  }
+  if (!orig.length || adj.size !== orig.length || orig.some((o) => !adj.has(o.key))) return null;
+  const rows = orig.map((o) => {
+    const x = adj.get(o.key);
+    const after = num(x.prob);
+    return { key: o.key, text: o.text, before: o.prob, after, beforeDisplay: o.display,
+      afterDisplay: typeof x.display === 'string' && x.display ? x.display : fmtPct(after) };
+  });
+  const top = (k) => rows.reduce((b, r) => (r[k] > b[k] ? r : b), rows[0]).key;
+  const topAfter = typeof a.top_key === 'string' && adj.has(a.top_key) ? a.top_key : top('after');
+  return { rows, topBefore: top('before'), topAfter };
+}
+
+/** A change between two probabilities in percentage points, in plain words: "up 12", "down 3", "up <1" (a change
+ *  under half a point is never called "no change": the two shown values can visibly differ), "no change" only when
+ *  the values are equal. */
+export function changeWords(before, after) {
+  const d = (Number(after) - Number(before)) * 100;
+  if (!Number.isFinite(d) || d === 0) return 'no change';
+  if (Math.abs(d) < 0.5) return `${d > 0 ? 'up' : 'down'} <1 point`;
+  const n = halfUp12(Math.abs(d));
+  return `${d > 0 ? 'up' : 'down'} ${n} ${n === 1 ? 'point' : 'points'}`;
 }
 
 /** "option orders averaged (N)" when the shown probabilities average N option orders (protocol.option_orders). */
 function ordersNote(p) {
   const n = Number(p && p.option_orders);
   return Number.isInteger(n) && n > 1 ? `option orders averaged (${n})` : null;
+}
+
+/** The "SIMULATED" / "MOCK" pill at the end of simulated text. */
+function simPill(what) {
+  return CLINICIAN_VIEW
+    ? h('span', { class: 'pill-inline', title: `Simulated ${what}: not written by the model` }, 'SIMULATED')
+    : h('span', { class: 'pill-inline', title: `Mock ${what}: not written by a model` }, 'MOCK');
 }
 
 function rationaleModeLabel(mode) {
@@ -652,6 +913,9 @@ function boot() {
     results: $('results'), stale: $('stale'), staleRerun: $('stale-rerun'),
     runMeta: $('run-meta'), copyBtn: $('copy-btn'), banner: $('prob-error'), probs: $('probs'),
     ratSection: $('rationale'), ratMeta: $('rationale-meta'), ratBody: $('rationale-body'),
+    evSection: $('evidence'), evHeading: $('evidence-h'), evMeta: $('evidence-meta'), evBody: $('evidence-body'),
+    evLabel: $('evidence-label'), ratLabel: $('rationale-label-text'),
+    evBtn: null,
     testsSection: $('tests'), testsMeta: $('tests-meta'), testsBody: $('tests-body'),
     live: $('live'), footerProtocol: $('footer-protocol'), footerLocal: $('footer-local'),
     sheet: $('shortcuts'), sheetClose: $('shortcuts-close'), toasts: $('toasts'),
@@ -741,8 +1005,8 @@ function applyConfig() {
   E.footerLocal.replaceChildren();
   if (DEMO_BUILD) {
     E.footerLocal.textContent = demoRecording(c)
-      ? `Demo build: the sample questions show recorded outputs of ${modelName(c)}; anything else is simulated in your browser. Nothing you enter is sent anywhere.`
-      : 'Demo build: runs entirely in your browser with a simulated model. Nothing you enter is sent anywhere.';
+      ? `About this demo: the sample questions show recorded outputs of ${modelName(c)}; anything else is simulated in your browser. Nothing you enter is sent anywhere.`
+      : 'About this demo: runs entirely in your browser with a simulated model. Nothing you enter is sent anywhere.';
   } else {
     // (live server only: not part of the demo build)
   }
@@ -786,8 +1050,7 @@ function renderStatus() {
       // the page's one "Demo" badge (no separate MOCK pill next to the model name)
       state = 'mock'; text = 'Demo';
       title = !DEMO_BUILD ? 'Demo mode (mock backend): numbers are not from a model.'
-        : demoRecording() ? `Demo mode: the sample questions show recorded outputs of ${modelName()}; anything else is simulated in your browser.`
-          : 'Demo mode: a simulated model runs in your browser; numbers are not from a model.';
+        : 'Interactive demo running in your browser (the note at the top of the page says what is real).';
     } else if (st === 'ok') {
       state = 'ok'; text = 'Connected';
       const bits = [`${modelName()} is ready`];
@@ -903,6 +1166,19 @@ function renderProv() {
     dl.append(h('dt', { class: wide ? 'prov-wide' : null }, k), h('dd', { class: cls }, v == null || v === '' ? '—' : String(v)));
   };
   add('Model', modelName(c), false, true);   // its own full-width row: the name is never broken across lines
+  if (CLINICIAN_VIEW) {
+    // what a clinician needs to read the page: where the outputs come from and what each section is
+    const r = c.rationale || {};
+    const v = c.voi || {};
+    add('Outputs', c.backend !== 'mock' ? 'Written by the model for the case you enter.'
+      : demoRecording(c) ? 'Sample questions: recorded outputs of the model. Anything else: simulated in your browser.'
+        : 'Simulated in your browser (numbers are not from a model).');
+    add('Rationale', r.include_numbers ? 'A short explanation written by the model.'
+      : 'A short explanation written by the model; it does not state numeric probabilities.');
+    const nTests = Number.isInteger(v.max_suggestions) && v.max_suggestions > 0 ? v.max_suggestions : 3;
+    add('Further testing', `Up to ${nTests} ${plural(nTests, 'test', 'tests')}, each rated by how much its result could change the probabilities.`);
+    return;
+  }
   add('Backend', c.backend !== 'mock' ? 'live model server'
     : !DEMO_BUILD ? 'mock (numbers are not from a model)'
       : demoRecording(c) ? 'demo: recorded outputs for the sample questions; anything else simulated in your browser'
@@ -1603,6 +1879,7 @@ function newRun(inp) {
     probs: { state: 'loading' },
     rationale: { state: 'loading' },
     testing: { state: 'loading' },
+    evidence: { state: 'idle' }, // the cited rationale: only on request ("Cite evidence"); a new run clears it
     error: null,
   };
 }
@@ -1671,13 +1948,18 @@ function handleStageError(run, e) {
   run.probs = { state: 'error' };
   run.rationale = { state: 'idle' };
   run.testing = { state: 'idle' };
+  run.evidence = { state: 'idle' };
   renderResults();
   scheduleRunningUpdate();
 }
 
 async function startRationale(run, { retry = false } = {}) {
   if (!isCurrent(run) || !run.decide) return;
-  if (retry) run.ratAttempt = Math.min(MAX_RATIONALE_ATTEMPT, run.ratAttempt + 1);
+  if (retry) {
+    run.ratAttempt = Math.min(MAX_RATIONALE_ATTEMPT, run.ratAttempt + 1);
+    // a revision with cited evidence belonged to the previous rationale: cleared (one in flight is dropped)
+    if (run.evidence.state !== 'idle') { run.evidence = { state: 'idle' }; renderEvidence(); }
+  }
   if ((S.cfg.rationale && S.cfg.rationale.mode) === 'off') {
     run.rationale = { state: 'off', data: { mode: 'off' } };
     renderRationale();
@@ -1724,6 +2006,71 @@ async function startTesting(run, override) {
   finishCheck(run);
 }
 
+const EVIDENCE_STATES = new Set(['ok', 'empty', 'error', 'disabled']);
+
+/** The /api/evidence request body: the run's request and token, plus the rationale the page shows now (its text and
+ *  its "Try again" attempt), which the model revises with the evidence it retrieves. */
+export function evidenceRequest(decideReq, runToken, rationaleText, attempt) {
+  return { ...decideReq, run_token: runToken, rationale_text: String(rationaleText), rationale_attempt: attempt };
+}
+
+/** The rationale text "Cite evidence" revises: the shown rationale's, or null when none is shown. */
+function shownRationaleText(run) {
+  const r = run && run.rationale;
+  return r && r.state === 'ok' && r.data && typeof r.data.text === 'string' && r.data.text.trim() ? r.data.text : null;
+}
+
+/** "Cite evidence": one /api/evidence request at a time for the current run (same request and run token as the
+ *  rationale, plus the shown rationale's text and attempt). The model revises that rationale with the evidence; the
+ *  original stays as it is and the revision renders in its own block below it. A "Try again" on the rationale clears
+ *  the revision (it belonged to the previous text) and drops a revision still in flight. */
+async function startEvidence(run) {
+  if (!isCurrent(run) || !run.decide || run.probs.state !== 'ok') return;
+  if (run.evidence.state === 'loading') return;                  // one request at a time
+  if (run.evidence.state === 'ok') { focusEvidence(); return; }  // already shown: go to it
+  const text = shownRationaleText(run);
+  if (text == null) return;                                      // nothing to revise
+  const pending = { state: 'loading', attempt: run.ratAttempt, sent: text };
+  run.evidence = pending;
+  renderEvidence();
+  renderRunMeta();
+  announce('Searching PubMed…');
+  let next;
+  let said = null;
+  try {
+    const data = await runFetch(run, API.evidence, evidenceRequest(run.decideReq, run.decide.run_token, text, run.ratAttempt));
+    let state = EVIDENCE_STATES.has(data.state) ? data.state : 'error';
+    // an "ok" without text or without a reference to show is not a cited rationale
+    if (state === 'ok' && (typeof data.text !== 'string' || !data.text.trim() || !evidenceRefs(data.references).length)) {
+      state = 'empty';
+      data.code = data.code || 'evidence_no_valid_citations';
+    }
+    next = { state, data, attempt: pending.attempt, sent: text };
+    said = state === 'ok' ? 'Rationale revised with cited evidence ready.' : 'Rationale revised with cited evidence not available.';
+  } catch (e) {
+    if (!isCurrent(run) || (e && e.name === 'StaleRun')) return;
+    if (e && e.name === 'AbortError') next = { state: 'stopped' };
+    else if (TOKEN_CODES.has(e.code)) next = { state: 'token', error: e };
+    else next = { state: 'error', data: { code: e.code }, error: e };
+  }
+  if (run.evidence !== pending) return;                          // the rationale changed meanwhile: not for it
+  run.evidence = next;
+  if (said) announce(said);
+  // the button keeps focus while the request runs (aria-disabled, never removed); the result then takes it, unless
+  // the reader has moved on
+  const active = document.activeElement;
+  const follow = !active || active === document.body || active === E.evBtn;
+  renderEvidence();
+  finishCheck(run);
+  if (follow && isCurrent(run)) focusEvidence();
+}
+
+function focusEvidence() {
+  if (!E.evSection || E.evSection.hidden) return;
+  E.evHeading.focus({ preventScroll: true });
+  E.evSection.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
 function clientErrorLabel(e) {
   if (!e) return 'error';
   if (e.code === 'studio_unreachable') return "Decision Studio's server unreachable";
@@ -1742,7 +2089,7 @@ function finishCheck(run) {
 function markStopped(run) {
   if (!run) return;
   let changed = false;
-  for (const k of ['probs', 'rationale', 'testing']) {
+  for (const k of ['probs', 'rationale', 'testing', 'evidence']) {
     if (run[k].state === 'loading') { run[k] = { state: 'stopped' }; changed = true; }
   }
   if (!run.endPerf) { run.endPerf = performance.now(); run.endWall = Date.now(); }
@@ -1876,6 +2223,7 @@ function renderResults(opts = {}) {
   renderBanner();
   renderProbs(opts);
   renderRationale();
+  renderEvidence();
   renderTesting();
 }
 
@@ -1901,11 +2249,14 @@ function renderRunMeta() {
     const pending = [];
     if (run.rationale.state === 'loading') pending.push('Writing rationale');
     if (run.testing.state === 'loading') pending.push('Checking tests');
+    if (run.evidence.state === 'loading') pending.push('Searching PubMed');
     if (pending.length && S.running) {
       live = true;
       text = run.finishedPerf ? `${pending.join(' · ')}…` : `${pending.join(' · ')} · ${secs(now - run.t0)}`;
     } else {
-      text = `RESULT · ${clock(run.decidedWall || Date.now())} · ${secs((run.finishedPerf || run.endPerf || now) - run.t0)} · ${modelLabel()}`;
+      text = CLINICIAN_VIEW
+        ? `RESULT · ${clock(run.decidedWall || Date.now())} · ${modelLabel()}`
+        : `RESULT · ${clock(run.decidedWall || Date.now())} · ${secs((run.finishedPerf || run.endPerf || now) - run.t0)} · ${modelLabel()}`;
     }
   }
   if (live) el.append(h('span', { class: 'run-pulse', 'aria-hidden': 'true' }));
@@ -2002,8 +2353,12 @@ function renderProbs({ animate = false } = {}) {
   const vm = probModel(d, run.inputs.mode);
   const wrap = h('div', { class: animate ? 'enter' : null });
 
+  if (CLINICIAN_VIEW && isMockRun(run)) {
+    wrap.append(h('p', { class: 'note note--warn sim-banner', role: 'note' }, icon('alert-triangle', 'icon--sm'),
+      h('span', null, SIMULATED_BANNER)));
+  }
   const top = h('div', { class: 'prob-top' }, h('p', { class: 'overline', 'aria-hidden': 'true' }, vm.binary ? 'Probability of yes' : 'Most likely'));
-  if (vm.mode === 'open') top.append(button('Edit as options', 'btn btn--ghost btn--sm', editAsOptions, { title: 'Copy these candidates into Given options' }));
+  if (vm.mode === 'open') top.append(button(CLINICIAN_VIEW ? 'Use as answer options' : 'Edit as options', 'btn btn--ghost btn--sm', editAsOptions, { title: 'Copy these candidates into Given options' }));
   wrap.append(top);
 
   if (vm.binary) wrap.append(binaryView(vm, animate));
@@ -2021,8 +2376,35 @@ function renderProbs({ animate = false } = {}) {
     wrap.append(h('p', { class: 'round-note' }, 'Shown values may not sum to 100% because of rounding.'));
   }
 
+  const lk = lookupView(d);
+  if (lk) wrap.append(lk);
+  // filled by renderFlawPointer (also after "Cite evidence" finishes, without re-rendering the probabilities)
+  wrap.append(h('div', { class: 'flaw-pointer-host' }));
   wrap.append(...footnoteView(vm, d));
   host.append(wrap);
+  renderFlawPointer();
+}
+
+/** A one-line pointer under the probabilities when the cited evidence led to a re-estimate (shown further down, in
+ *  the evidence block): the re-estimate is otherwise easy to miss. Display only. */
+function renderFlawPointer() {
+  const slot = E.probs && E.probs.querySelector('.flaw-pointer-host');
+  if (!slot) return;
+  slot.replaceChildren();
+  const run = S.run;
+  const ev = run ? run.evidence : null;
+  if (run && run.decide && ev && ev.state === 'ok' && adjustedRows(run.decide, ev.data || {})) {
+    slot.append(h('p', { class: 'note flaw-pointer' }, icon('alert-triangle', 'icon--sm'), h('span', null, FLAW_POINTER)));
+  }
+}
+
+/** Under the probabilities, only when the answer drew on US national health survey figures: the server's plain-language
+ *  note (nothing about how the figures were found). The model decides on its own whether to consult them; there is
+ *  no control for it on the page. */
+function lookupView(d) {
+  const note = lookupNote(d);
+  if (!note) return null;
+  return h('p', { class: 'note lookup-note' }, icon('info', 'icon--sm'), h('span', null, note));
 }
 
 function probSkeleton(run) {
@@ -2053,7 +2435,7 @@ function headlineView(vm) {
   box.append(h('p', { class: 'sr-only' }, `Most likely: ${L.text}, ${pctSpeech(L.display)}.`));
   box.append(h('div', { class: 'headline', 'aria-hidden': 'true' },
     h('p', { class: `headline-text${L.se ? ' is-else' : ''}`, title: L.text }, L.text),
-    h('p', { class: 'headline-num', title: `p = ${fixed(L.prob, 5)}` }, L.display)));
+    h('p', { class: 'headline-num', title: pTitle(L.prob) }, L.display)));
   if (vm.seLeads) {
     box.append(h('p', { class: 'headline-note' }, 'The model puts most probability outside its own candidates. Try rephrasing the question or entering options yourself.'));
   }
@@ -2065,9 +2447,9 @@ function binaryView(vm, animate) {
   const box = h('div', { class: 'binary' });
   box.append(h('p', { class: 'sr-only' }, `Probability of yes: ${pctSpeech(yes.display)}. No: ${pctSpeech(no.display)}.`));
   const head = h('div', { class: 'binary-head', 'aria-hidden': 'true' },
-    h('span', { class: 'binary-num', title: `p = ${fixed(yes.prob, 5)}` }, yes.display),
-    h('span', { class: 'binary-no', title: `p = ${fixed(no.prob, 5)}` }, 'No ', h('b', null, no.display)));
-  if (vm.calibrated && S.showRaw) head.append(h('span', { class: 'prob-raw' }, `raw: Yes ${fmtPct(yes.raw)} · No ${fmtPct(no.raw)}`));
+    h('span', { class: 'binary-num', title: pTitle(yes.prob) }, yes.display),
+    h('span', { class: 'binary-no', title: pTitle(no.prob) }, 'No ', h('b', null, no.display)));
+  if (vm.calibrated && S.showRaw && !CLINICIAN_VIEW) head.append(h('span', { class: 'prob-raw' }, `raw: Yes ${fmtPct(yes.raw)} · No ${fmtPct(no.raw)}`));
   box.append(head);
   const yesSeg = h('span', { class: 'split-yes' });
   const noSeg = h('span', { class: 'split-no', hidden: no.prob <= 0 });
@@ -2092,7 +2474,8 @@ function cueView(vm) {
     const lead = yes.prob >= no.prob ? 'Yes' : 'No';
     text = `“${lead}” ahead by ${marginPoints(Math.abs(yes.prob - no.prob))}`;
   } else if (vm.leader && vm.runner) {
-    text = `Ahead of “${vm.runner.text}” by ${marginPoints(vm.leader.prob - vm.runner.prob)}`;
+    text = CLINICIAN_VIEW ? `${marginPoints(vm.leader.prob - vm.runner.prob, true)} ahead of “${vm.runner.text}”`
+      : `Ahead of “${vm.runner.text}” by ${marginPoints(vm.leader.prob - vm.runner.prob)}`;
   }
   return text ? h('div', { class: 'cue' }, h('span', { class: 'cue-text' }, text)) : null;
 }
@@ -2101,12 +2484,12 @@ function cueView(vm) {
 function confidenceLine(vm) {
   const c = vm.conf;
   if (!c) return null;
-  const about = tip(`${CONF_TIP[c.method] || CONF_TIP.chance_top} ${CONF_TIP_TAIL}`, 'About confidence');
+  const about = tip(CLINICIAN_VIEW ? CONF_TIP_CLINICAL : `${CONF_TIP[c.method] || CONF_TIP.chance_top} ${CONF_TIP_TAIL}`, 'About confidence');
   const line = h('p', { class: `conf-line${vm.binary ? ' conf-line--flush' : ''}` });
   if (!vm.binary) line.append(h('span', { class: 'conf-gap', 'aria-hidden': 'true' }));
-  const qual = h('span', { class: 'conf-method' }, ` (${CONF_QUAL[c.method] || c.method})`);
+  const qual = CLINICIAN_VIEW ? null : h('span', { class: 'conf-method' }, ` (${CONF_QUAL[c.method] || c.method})`);
   line.append(h('span', { class: 'conf-label' }, 'Confidence', qual, about));
-  line.append(h('span', { class: 'conf-val', title: `${c.method} = ${fixed(c.value, 5)}${c.k ? ` (K = ${c.k})` : ''}` }, c.display));
+  line.append(h('span', { class: 'conf-val', title: CLINICIAN_VIEW ? null : `${c.method} = ${fixed(c.value, 5)}${c.k ? ` (K = ${c.k})` : ''}` }, c.display));
   return line;
 }
 
@@ -2194,7 +2577,7 @@ function displayControl() {
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.dispatchEvent(new Event('change')); } });
   }
   return h('div', { class: 'disp', role: 'radiogroup', 'aria-label': 'Which candidates to show' },
-    make('top_k', 'Top', kInput), make('cutoff', 'At least', cInput, '%'));
+    make('top_k', CLINICIAN_VIEW ? 'Show top' : 'Top', kInput), make('cutoff', CLINICIAN_VIEW ? 'Show those above' : 'At least', cInput, '%'));
 }
 
 function splitOpen(namedSorted) {
@@ -2267,14 +2650,14 @@ function setBarWidth(fill, p) {
 function probRow(o, vm, i) {
   const top = o === vm.leader;
   const li = h('li', { class: `prob-row${top ? ' is-top' : ''}${o.se ? ' is-else' : ''}` });
-  li.setAttribute('aria-description', `p equals ${fixed(o.prob, 4)}`);
+  if (!CLINICIAN_VIEW) li.setAttribute('aria-description', `p equals ${fixed(o.prob, 4)}`);
   li.append(h('span', { class: 'sr-only' }, `${o.key}, ${o.text}, ${pctSpeech(o.display)}`));
   li.append(h('span', { class: 'prob-letter', 'aria-hidden': 'true' }, o.key));
   const text = h('span', { class: 'prob-text' }, h('span', { 'aria-hidden': 'true' }, o.text));
   if (o.se) text.append(tip('Probability that the answer is none of the candidates above.', 'About Something else'));
   li.append(text);
-  const val = h('span', { class: 'prob-val', 'aria-hidden': 'true', title: `p = ${fixed(o.prob, 5)}` }, o.display);
-  if (vm.calibrated && S.showRaw) val.append(h('span', { class: 'prob-raw', title: `raw p = ${fixed(o.raw, 5)}` }, `raw ${fmtPct(o.raw)}`));
+  const val = h('span', { class: 'prob-val', 'aria-hidden': 'true', title: pTitle(o.prob) }, o.display);
+  if (vm.calibrated && S.showRaw && !CLINICIAN_VIEW) val.append(h('span', { class: 'prob-raw', title: `raw p = ${fixed(o.raw, 5)}` }, `raw ${fmtPct(o.raw)}`));
   li.append(val);
   const fill = h('span', { class: 'bar-fill' });
   fill.style.setProperty('--i', String(i));
@@ -2283,6 +2666,7 @@ function probRow(o, vm, i) {
 }
 
 function footnoteView(vm, d) {
+  if (CLINICIAN_VIEW) return clinicalFootnoteView(vm, d);
   const out = [];
   const p = d.protocol || {};
   const parts = [];
@@ -2306,7 +2690,7 @@ function footnoteView(vm, d) {
     if (idx) foot.append(h('span', { class: 'sep', 'aria-hidden': 'true' }, '·'));
     foot.append(part instanceof Node ? part : document.createTextNode(part));
   });
-  if (isRecordedRun(S.run)) foot.append(' ', recordedChip(p));
+  if (isRecordedRun(S.run)) foot.append(' ', recordedChip());
   else if (isMockRun(S.run) || d.backend === 'mock') foot.append(' ', h('span', { class: 'mock-chip' }, demoRecording() ? SIMULATED_LABEL : 'Mock data: numbers are not from a model'));
   out.push(foot);
 
@@ -2317,6 +2701,44 @@ function footnoteView(vm, d) {
   }
   out.push(detailsView(vm, d));
   return out;
+}
+
+/** The clinician view's footnote: where the numbers come from (recorded / simulated), then Details. Nothing about how
+ *  they were produced. */
+function clinicalFootnoteView(vm, d) {
+  const out = [];
+  let chip = null;
+  if (isRecordedRun(S.run)) chip = recordedChip();
+  else if (isMockRun(S.run) || d.backend === 'mock') chip = h('span', { class: 'mock-chip' }, demoRecording() ? SIMULATED_LABEL : 'Mock data: numbers are not from a model');
+  if (chip) out.push(h('p', { class: 'footnote' }, chip));
+  out.push(clinicalDetailsView(vm));
+  return out;
+}
+
+/** The clinician view's Details: the model, each option's probability to one decimal, and (open differential) how many
+ *  candidates the model proposed. */
+function clinicalDetailsView(vm) {
+  const kv = h('dl', { class: 'kv' });
+  const add = (k, v) => { if (v != null && v !== '') kv.append(h('dt', null, k), h('dd', null, String(v))); };
+  add('Model', isRecordedRun(S.run) ? `${modelName()} (recorded output)` : isMockRun(S.run) ? `${modelName()} (simulated)` : modelName());
+  const c = vm.mode === 'open' ? S.run.candidates : null;
+  if (c) {
+    const merged = Number(c.dropped_duplicates) || 0;
+    const parts = [`${c.generated ?? '—'} proposed by the model`];
+    if (merged) parts.push(`${merged} near-${plural(merged, 'duplicate', 'duplicates')} merged`);
+    add('Candidates', parts.join(' · '));
+  }
+  const table = h('table', { class: 'num-table' },
+    h('caption', { class: 'sr-only' }, 'Probability of each option, to one decimal place'),
+    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Option'), h('th', { scope: 'col', class: 'num' }, 'Probability'))));
+  const tb = h('tbody');
+  for (const o of vm.opts) {
+    tb.append(h('tr', null, h('td', { class: 'txt' }, `${o.key}. ${o.text}`), h('td', { class: 'num' }, fmtConf(o.prob))));
+  }
+  table.append(tb);
+  return h('details', { class: 'details' },
+    h('summary', null, icon('chevron'), 'Details'),
+    h('div', { class: 'details-body' }, kv, h('div', { class: 'table-wrap' }, table)));
 }
 
 function detailsView(vm, d) {
@@ -2384,20 +2806,33 @@ function rationaleMeta(r) {
   const mode = (r.data && r.data.mode) || (S.cfg.rationale && S.cfg.rationale.mode);
   const ml = rationaleModeLabel(mode);
   if (r.state === 'ok' && r.data && Number.isFinite(Number(r.data.words))) {
-    return `${r.data.words} ${plural(Number(r.data.words), 'word', 'words')} · ${ml}`;
+    const words = `${r.data.words} ${plural(Number(r.data.words), 'word', 'words')}`;
+    return CLINICIAN_VIEW ? words : `${words} · ${ml}`;
   }
-  return ml === 'off' ? '' : ml;
+  return ml === 'off' || CLINICIAN_VIEW ? '' : ml;
 }
 
 function stateLine(iconName, text, danger = false) {
   return h('p', { class: 'state-line' }, icon(iconName, danger ? 'icon--danger' : ''), h('span', null, text));
 }
 
+/** The rationale block's description: "model-generated" only for text the model wrote; a simulated (demo) or mock
+ *  rationale says it was not written by the model, matching its SIMULATED / MOCK pill. */
+export function rationaleLabel(mock) {
+  if (!mock) return RAT_LABEL;
+  return CLINICIAN_VIEW ? RAT_LABEL_SIM : RAT_LABEL_MOCK;
+}
+const RAT_LABEL = 'Model-generated explanation of the probabilities above. It can be incomplete or wrong and is not a verified clinical justification.';
+const RAT_LABEL_SIM = 'Simulated explanation (not written by the model). This demo shows real model output only for the sample questions, unedited.';
+const RAT_LABEL_MOCK = 'Mock explanation (not written by a model).';
+
 function renderRationale() {
   const run = S.run;
   const body = E.ratBody;
   body.replaceChildren();
+  if (E.ratLabel) E.ratLabel.textContent = rationaleLabel(!!run && isMockRun(run));
   E.ratSection.hidden = !run || run.probs.state === 'error';
+  E.evBtn = null;
   if (!run) { E.ratMeta.textContent = ''; return; }
   let r = run.rationale;
   if (run.probs.state === 'loading') r = { state: 'loading' };
@@ -2413,15 +2848,23 @@ function renderRationale() {
       body.append(h('p', { class: 'sr-only' }, 'Writing rationale…'),
         h('div', { class: 'sk-lines', 'aria-hidden': 'true' }, h('span', { class: 'sk sk-line' }), h('span', { class: 'sk sk-line' }), h('span', { class: 'sk sk-line' })));
       return;
-    case 'ok':
+    case 'ok': {
       body.append(rationaleOk(r.data || {}));
+      // the rationale's actions row: "Try again" (a new sample of this rationale) and, next to it, "Cite evidence"
+      // (a second, cited rationale in its own block below; this one stays as it is)
+      const actions = [retry(), evidenceButton(run)].filter(Boolean);
+      if (actions.length) body.append(h('div', { class: 'state-actions state-actions--flush rat-actions' }, ...actions));
       return;
+    }
     case 'withheld':
-      body.append(stateLine('info', 'The rationale stated numeric probabilities throughout and was withheld (rationale.include_numbers: false). The probabilities above are unaffected.'),
+      body.append(stateLine('info', CLINICIAN_VIEW
+        ? 'The rationale stated numeric probabilities throughout, so it is not shown. The probabilities above are unaffected.'
+        : 'The rationale stated numeric probabilities throughout and was withheld (rationale.include_numbers: false). The probabilities above are unaffected.'),
         h('div', { class: 'state-actions' }, retry()));
       return;
     case 'off':
-      body.append(stateLine('info', 'Rationale is turned off in the configuration (rationale.mode: off).'));
+      body.append(stateLine('info', CLINICIAN_VIEW ? 'No rationale is shown for this result.'
+        : 'Rationale is turned off in the configuration (rationale.mode: off).'));
       return;
     case 'unparsable':
       body.append(stateLine('alert-triangle', 'The model did not return a rationale in the expected format.', true),
@@ -2489,7 +2932,7 @@ function rationaleOk(d) {
   const box = h('div', { class: 'rationale-text' });
   const paras = rationaleParagraphs(text, spans);
   if (d.truncated && paras.length && !text.trimEnd().endsWith('…')) paras[paras.length - 1].append(h('span', { class: 'ellipsis' }, ' …'));
-  if (isMockRun(S.run) && paras.length) paras[paras.length - 1].append(h('span', { class: 'pill-inline', title: 'Mock text: not written by a model' }, 'MOCK'));
+  if (isMockRun(S.run) && paras.length) paras[paras.length - 1].append(simPill('text'));
   box.append(...paras);
   wrap.append(box);
 
@@ -2509,16 +2952,365 @@ function rationaleOk(d) {
       ? '1 off-topic sentence was removed.'
       : `${offTopic} off-topic sentences were removed.`));
   }
-  if (d.truncated) notes.append(h('p', { class: 'note' }, `Cut at the ${d.max_tokens || S.cfg.rationale.max_tokens || 200}-token limit.`));
-  if (d.mode === 'same_prompt') {
+  if (d.truncated) notes.append(h('p', { class: 'note' }, CLINICIAN_VIEW ? 'Shortened to fit the length limit.' : `Cut at the ${d.max_tokens || S.cfg.rationale.max_tokens || 200}-token limit.`));
+  if (d.mode === 'same_prompt' && !CLINICIAN_VIEW) {
     notes.append(h('p', { class: 'note' }, 'Same-prompt mode: these probabilities come from a prompt that also asks for this rationale, so they can differ slightly from the evaluated protocol.'));
   }
   if (notes.childElementCount) wrap.append(notes);
   return wrap;
 }
 
+// ----- Rationale revised with cited evidence (/api/evidence) -----
+function evidenceEnabled() {
+  return !!(S.cfg.evidence && S.cfg.evidence.enabled === true);
+}
+
+/** The "Cite evidence" button of the current rationale, or null when evidence search is off. While its request runs
+ *  it stays in place and focusable, marked aria-disabled (a click then does nothing). */
+function evidenceButton(run) {
+  if (!evidenceEnabled() || !run || !run.decide) return null;
+  const btn = button('Cite evidence', 'btn btn--outline btn--sm', () => startEvidence(run), {
+    'aria-controls': 'evidence',
+    title: 'Search PubMed and have the model revise this rationale, citing the articles it finds',
+  });
+  E.evBtn = btn;
+  syncEvidenceButton(run);
+  return btn;
+}
+
+function syncEvidenceButton(run = S.run) {
+  const btn = E.evBtn;
+  if (!btn) return;
+  const busy = !!run && run.evidence && run.evidence.state === 'loading';
+  if (busy) btn.setAttribute('aria-disabled', 'true');
+  else btn.removeAttribute('aria-disabled');
+  btn.classList.toggle('is-busy', busy);
+}
+
+export function evidenceMessage(d, fallback) {
+  const code = d && typeof d.code === 'string' ? d.code : null;
+  // a PubMed failure: the server's own reason says which one (an error answer, a rate limit, an unreadable answer,
+  // a failed connection); the fixed connection text is only the fallback
+  if (code === 'evidence_network' && d && typeof d.reason === 'string' && /\s/.test(d.reason.trim())) return d.reason.trim();
+  if (code && CLINICIAN_VIEW && EVIDENCE_TEXT_CLINICAL[code]) return EVIDENCE_TEXT_CLINICAL[code];
+  if (code && EVIDENCE_TEXT[code]) return EVIDENCE_TEXT[code];
+  if (d && typeof d.reason === 'string' && /\s/.test(d.reason.trim())) return d.reason.trim();
+  return fallback;
+}
+
+function renderEvidence() {
+  const run = S.run;
+  const box = E.evSection;
+  const body = E.evBody;
+  if (!box || !body) return;
+  renderFlawPointer();
+  syncEvidenceButton(run);
+  body.replaceChildren();
+  const ev = run ? run.evidence : null;
+  const show = !!ev && run.probs.state === 'ok' && ev.state !== 'idle';
+  box.hidden = !show;
+  if (!show) { E.evMeta.textContent = ''; return; }
+  body.setAttribute('aria-busy', ev.state === 'loading' ? 'true' : 'false');
+  const d = ev.data || {};
+  const refs = ev.state === 'ok' ? evidenceRefs(d.references) : [];
+  const simulated = d.simulated === true || refs.some((r) => r.simulated === true);
+  E.evMeta.textContent = ev.state === 'ok'
+    ? `${refs.length} ${plural(refs.length, 'reference', 'references')} · ${simulated ? 'simulated' : 'PubMed'}` : '';
+  // the block's description ("Written by the model from PubMed abstracts ...") only where it is true
+  if (E.evLabel) E.evLabel.hidden = !(ev.state === 'ok' || ev.state === 'loading');
+  // no revision was written (search unavailable, nothing found, an error): the heading names the feature only
+  if (E.evHeading) E.evHeading.textContent = ev.state === 'ok' || ev.state === 'loading' ? 'Rationale revised with cited evidence' : 'Cited evidence';
+  // the block's own "Try again" only when the rationale's "Cite evidence" (which does the same) is not on the page
+  const again = () => (E.evBtn && E.evBtn.isConnected ? null
+    : h('div', { class: 'state-actions' }, button('Try again', 'btn btn--outline btn--sm', () => startEvidence(run))));
+  const unaffected = 'The probabilities and rationale above are unaffected.';
+
+  switch (ev.state) {
+    case 'loading':
+      body.append(h('p', { class: 'ev-status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', null, 'Searching PubMed…')),
+        h('div', { class: 'sk-lines', 'aria-hidden': 'true' }, h('span', { class: 'sk sk-line' }), h('span', { class: 'sk sk-line' })));
+      return;
+    case 'ok':
+      body.append(evidenceOk(d, refs, run));
+      return;
+    case 'empty':
+      body.append(stateLine('info', `${evidenceMessage(d, 'No cited rationale could be written for this case.')} ${unaffected}`));
+      { const q = searchedLine(d); if (q) body.append(q); }
+      return;
+    case 'disabled':
+      body.append(stateLine('info', evidenceMessage(d, (CLINICIAN_VIEW ? EVIDENCE_TEXT_CLINICAL : EVIDENCE_TEXT).evidence_disabled)));
+      return;
+    case 'token':
+      body.append(stateLine('alert-triangle', (ev.error && ev.error.info.message) || FIXED[ev.error && ev.error.code] || FIXED.bad_token),
+        h('div', { class: 'state-actions' }, button('Re-run', 'btn btn--outline btn--sm', submit)));
+      return;
+    case 'stopped':
+      body.append(h('p', { class: 'stopped-line' }, 'Stopped.'));
+      { const a = again(); if (a) body.append(a); }
+      return;
+    default:
+      body.append(stateLine('alert-triangle', `The cited rationale could not be generated. ${evidenceMessage(d, '')} ${unaffected}`.replace(/\s+/g, ' '), true));
+      { const a = again(); if (a) body.append(a); }
+  }
+}
+
+function searchedLine(d) {
+  const qs = (Array.isArray(d.queries) ? d.queries : []).filter((q) => typeof q === 'string' && q.trim()).map((q) => q.trim());
+  if (!qs.length) return null;
+  // the mock studio never searches: its line says so; the server's filters (never written by the model) are named
+  const filters = d.filters === true
+    ? ' (human studies in English with abstracts; guidelines, systematic reviews, meta-analyses and randomised trials searched first)' : '';
+  return h('p', { class: 'note ev-queries' }, d.simulated === true
+    ? `Simulated search (no PubMed request) for: ${qs.join('; ')}` : `Searched PubMed${filters} for: ${qs.join('; ')}`);
+}
+
+/** "Partial results" in plain words, with the counts the server sent (searches / article requests that failed). */
+export function partialNote(sr) {
+  const n = (x) => (Number.isInteger(x) && x >= 0 ? x : null);
+  const parts = [];
+  const sf = n(sr.searches_failed), st = n(sr.searches);
+  if (sf && st) parts.push(`${sf} of ${st} PubMed ${plural(st, 'search', 'searches')} failed`);
+  const ff = n(sr.fetches_failed), ft = n(sr.fetches);
+  if (ff && ft) parts.push(`${ff} of ${ft} article ${plural(ft, 'request', 'requests')} failed`);
+  const what = parts.length ? `${parts.join(' and ')}` : 'some PubMed searches failed';
+  return `Partial results: ${what}, so this revision uses only the articles from the requests that succeeded.`;
+}
+
+/** The original rationale a revision is compared with: the server's echo (original_text), else the text the page
+ *  sent; null when neither is a non-empty string. */
+function evidenceOriginal(ev) {
+  const d = (ev && ev.data) || {};
+  if (typeof d.original_text === 'string' && d.original_text.trim()) return d.original_text;
+  return ev && typeof ev.sent === 'string' && ev.sent.trim() ? ev.sent : null;
+}
+
+/** Cited prose (a paragraph or a diff part) appended to ``parent``: text nodes for the prose, and each marker as
+ *  "[2,3]" with one link per number to its reference. Third-party and model strings only ever become text nodes. */
+function appendCited(parent, text, refs, idOf) {
+  for (const seg of citationSegments(text, refs.map((r) => r.n))) {
+    if (seg.text != null) { parent.append(seg.text); continue; }
+    const cite = h('span', { class: 'cite' }, '[');
+    seg.cite.forEach((n, i) => {
+      if (i) cite.append(',');
+      cite.append(h('a', { href: `#${idOf(n)}`, class: 'cite-link', 'aria-label': `reference ${n}`,
+        onclick: (e) => { e.preventDefault(); focusReference(idOf(n)); } }, String(n)));
+    });
+    cite.append(']');
+    parent.append(cite);
+  }
+}
+
+/** The revised text, as paragraphs with citation links, or (``diff``) as a word-level comparison with the original:
+ *  added words in <ins> (underlined), removed words in <del> (struck through), each also announced to screen readers
+ *  ("added:" / "removed:"), so the change never rests on colour alone. */
+function fillEvidenceText(box, d, refs, run, original, diff) {
+  const idOf = (n) => `ev-${run.seq}-ref-${n}`;
+  box.replaceChildren();
+  const text = String(d.text || '');
+  box.classList.toggle('ev-diff', !!diff);
+  if (diff && original != null) {
+    const parts = wordDiff(original, text);
+    const p = h('p', { class: 'ev-diff-text' });
+    for (const part of parts) {
+      if (part.op === 'eq') { appendCited(p, part.text, refs, idOf); continue; }
+      // announced as "added: ... end added" (no brackets: an added marker is itself "[1]")
+      const el = h(part.op, { class: part.op === 'ins' ? 'ev-ins' : 'ev-del' },
+        h('span', { class: 'sr-only' }, part.op === 'ins' ? 'added: ' : 'removed: '));
+      if (part.op === 'ins') appendCited(el, part.text, refs, idOf);
+      else el.append(part.text);
+      el.append(h('span', { class: 'sr-only' }, part.op === 'ins' ? ' end added ' : ' end removed '));
+      p.append(el);
+    }
+    if (isMockRun(run)) p.append(simPill('text and references'));
+    box.append(p);
+    if (!parts.some((x) => x.op !== 'eq')) box.append(h('p', { class: 'note' }, 'No changes from the original rationale.'));
+    return;
+  }
+  const paras = text.split(/\n\s*\n/).filter((t) => t.trim()).map((t) => {
+    const p = h('p');
+    appendCited(p, t, refs, idOf);
+    return p;
+  });
+  if (isMockRun(run) && paras.length) paras[paras.length - 1].append(simPill('text and references'));
+  box.append(...paras);
+}
+
+function evidenceOk(d, refs, run) {
+  const idOf = (n) => `ev-${run.seq}-ref-${n}`;
+  const ev = run.evidence;
+  const wrap = h('div', { class: 'enter' });
+  const boxId = `ev-${run.seq}-text`;
+  const box = h('div', { class: 'rationale-text ev-text', id: boxId });
+  const original = evidenceOriginal(ev);
+  fillEvidenceText(box, d, refs, run, original, !!ev.showDiff);
+  wrap.append(box);
+  if (original != null) {
+    // "Show changes": the revision compared word by word with the rationale it revised (aria-pressed toggle; focus
+    // stays on the button, only the text above it is redrawn)
+    const legend = h('p', { class: 'note ev-diff-legend', hidden: !ev.showDiff },
+      'Compared with the original rationale: added words are underlined, removed words are struck through.');
+    const toggle = button(ev.showDiff ? 'Hide changes' : 'Show changes', 'btn btn--ghost btn--sm ev-diff-toggle', () => {
+      ev.showDiff = !ev.showDiff;
+      toggle.textContent = ev.showDiff ? 'Hide changes' : 'Show changes';
+      toggle.setAttribute('aria-pressed', ev.showDiff ? 'true' : 'false');
+      legend.hidden = !ev.showDiff;
+      fillEvidenceText(box, d, refs, run, original, ev.showDiff);
+    }, { 'aria-pressed': ev.showDiff ? 'true' : 'false', 'aria-controls': boxId });
+    wrap.append(h('div', { class: 'state-actions state-actions--flush ev-diff-row' }, toggle), legend);
+  }
+  const flaw = flawView(d, run);
+  if (flaw) wrap.append(flaw);
+
+  const listId = `ev-${run.seq}-refs`;
+  const ol = h('ol', { class: 'ev-refs', 'aria-labelledby': listId });
+  for (const r of refs) {
+    const href = pubmedHref(r.pmid);
+    const badge = studyTypeBadge(r.study_type);
+    const year = referenceYear(r);
+    const tags = badge || year ? h('span', { class: 'ev-ref-tags' },
+      badge ? h('span', { class: 'ev-badge', title: badge.title },
+        h('span', { class: 'sr-only' }, 'Study type: '), badge.label) : null,
+      year ? h('span', { class: 'ev-year' }, h('span', { class: 'sr-only' }, 'Published '), year) : null) : null;
+    ol.append(h('li', { id: idOf(r.n), value: r.n, class: 'ev-ref', tabindex: '-1' },
+      tags,
+      h('span', { class: 'ev-ref-text' }, referenceLine(r, { year: !year })),
+      href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer', class: 'ev-pubmed',
+        'aria-label': `PubMed record for reference ${r.n} (opens in a new tab)` }, 'PubMed') : null));
+  }
+  wrap.append(h('p', { class: 'overline ev-refs-h', id: listId }, 'References'), ol);
+  const notes = h('div', { class: 'rat-notes' });
+  const sr = d.searched || {};
+  if (d.partial === true) notes.append(h('p', { class: 'note warn-text ev-partial' }, partialNote(sr)));
+  const q = searchedLine(d);
+  if (q) notes.append(q);
+  if (Number.isInteger(sr.articles_found) && Number.isInteger(sr.articles_read) && sr.articles_found > 0) {
+    const ranked = Array.isArray(d.ranking) && d.ranking.length > 0 && Number.isInteger(sr.candidates) && sr.candidates > 0;
+    notes.append(h('p', { class: 'note' }, ranked
+      // v2: every candidate was read and scored for relevance; the best ones went to the model
+      ? `The model read the ${sr.articles_read} most relevant of the ${sr.candidates} ${plural(sr.candidates, 'article', 'articles')} it screened (${sr.articles_found} found); only those it cited are listed.`
+      : `The model read ${sr.articles_read} of the ${sr.articles_found} ${plural(sr.articles_found, 'article', 'articles')} found; only those it cited are listed.`));
+  }
+  const unsupported = Number(d.citations_removed_unsupported) || 0;
+  if (unsupported > 0) {
+    notes.append(h('p', { class: 'note' }, unsupported === 1
+      ? "1 citation was removed because its abstract did not support the sentence it was attached to."
+      : `${unsupported} citations were removed because their abstracts did not support the sentences they were attached to.`));
+  }
+  const unchecked = Number(d.citations_removed_unchecked) || 0;
+  if (unchecked > 0) {
+    notes.append(h('p', { class: 'note' }, unchecked === 1
+      ? `1 citation was removed because it could not be checked against its abstract${CLINICIAN_VIEW ? '' : ' (support-check limit reached)'}.`
+      : `${unchecked} citations were removed because they could not be checked against their abstracts${CLINICIAN_VIEW ? '' : ' (support-check limit reached)'}.`));
+  }
+  const dropped = Number(d.sentences_removed_unsupported) || 0;
+  if (dropped > 0) {
+    notes.append(h('p', { class: 'note' }, dropped === 1
+      ? '1 new sentence was removed because none of its citations could be confirmed in the abstracts.'
+      : `${dropped} new sentences were removed because none of their citations could be confirmed in the abstracts.`));
+  }
+  const uncitedNew = Number(d.sentences_removed_uncited) || 0;
+  if (uncitedNew > 0) {
+    notes.append(h('p', { class: 'note' }, uncitedNew === 1
+      ? '1 new sentence without a citation was removed (only sentences from the original rationale may stay uncited).'
+      : `${uncitedNew} new sentences without a citation were removed (only sentences from the original rationale may stay uncited).`));
+  }
+  const nums = d.numbers || {};
+  const removed = Number(nums.removed) || 0;
+  if (removed > 0) {
+    notes.append(h('p', { class: 'note' }, removed === 1
+      ? '1 sentence that stated a numeric probability was removed; the probabilities are shown above.'
+      : `${removed} sentences that stated numeric probabilities were removed; the probabilities are shown above.`));
+  }
+  if (nums.policy === 'flag' && Array.isArray(nums.spans) && nums.spans.length) {
+    notes.append(h('p', { class: 'note warn-text' }, 'Contains a numeric probability.'));
+  }
+  const offTopic = Number(d.off_topic_removed) || 0;
+  if (offTopic > 0) notes.append(h('p', { class: 'note' }, offTopic === 1 ? '1 off-topic sentence was removed.' : `${offTopic} off-topic sentences were removed.`));
+  const uncited = Number(d.sources_removed) || 0;
+  if (uncited > 0) {
+    notes.append(h('p', { class: 'note' }, uncited === 1
+      ? '1 sentence that named a source other than the retrieved articles was removed.'
+      : `${uncited} sentences that named sources other than the retrieved articles were removed.`));
+  }
+  if (d.truncated) notes.append(h('p', { class: 'note' }, CLINICIAN_VIEW ? 'Shortened to fit the length limit.' : `Cut at the ${d.max_tokens || (S.cfg.evidence && S.cfg.evidence.max_tokens) || 320}-token limit.`));
+  if (d.simulated === true || refs.some((r) => r.simulated === true)) {
+    notes.append(h('p', { class: 'note warn-text' }, CLINICIAN_VIEW ? 'Simulated search: the references are placeholders, not real articles.'
+      : 'Simulated search (mock backend): the references are placeholders, not real articles.'));
+  }
+  if (notes.childElementCount) wrap.append(notes);
+  return wrap;
+}
+
+// The major-flaw check in plain clinical words: the model's own judgement, never a verified finding (clinician review)
+const FLAW_TITLE = 'The model judged that the cited articles may contradict its original explanation.';
+const FLAW_BODY = 'It re-estimated the probabilities using only the case and key findings from those articles. '
+  + 'The probabilities at the top of the page are the original estimate; this table shows both. Neither has been '
+  + 'checked by a clinician; review the articles before relying on either.';
+const FLAW_CLEAR = 'The model found no major conflict between the cited articles and its original explanation.';
+const FLAW_POINTER = 'A re-estimate using cited evidence is shown below, under the cited rationale.';
+const PROTOTYPE_LINE = 'Research prototype: not for clinical decision-making.';
+
+/** The major-flaw check of a cited revision (the model asked whether the cited evidence reveals a major flaw in the
+ *  original reasoning) and, when it does, the re-estimate: the model scored the options again from the case, the key
+ *  findings of the cited articles and the question only. Shown beside the original probabilities, which stay as they
+ *  are (display only). Null when the check did not run. */
+function flawView(d, run) {
+  const fc = flawCheck(d);
+  if (!fc) return null;
+  const pNote = !CLINICIAN_VIEW && fc.p != null ? ` (major-flaw check: P(yes) = ${fixed(fc.p, 3)})` : '';
+  if (!fc.flagged) {
+    // a neutral icon: the model's own judgement, not an endorsement
+    return h('p', { class: 'note ev-flaw-none' }, icon('info', 'icon--sm'),
+      h('span', null, `${FLAW_CLEAR}${pNote}`));
+  }
+  const id = `ev-${run.seq}-flaw`;
+  const box = h('section', { class: 'ev-flaw', 'aria-labelledby': `${id}-h` },
+    h('p', { class: 'ev-flaw-title', id: `${id}-h` }, icon('alert-triangle', 'icon--sm'),
+      h('span', null, FLAW_TITLE)));
+  const adj = adjustedRows(run.decide, d);
+  if (!adj) {
+    box.append(h('p', { class: 'note' }, `The probabilities were not re-estimated; review the cited articles before relying on the estimate at the top of the page.${pNote}`));
+    return box;
+  }
+  box.append(h('p', { class: 'note' }, `${FLAW_BODY}${pNote}`));
+  // ordered by the re-estimate, as in the copied result (one order everywhere)
+  const sorted = [...adj.rows].sort((a, b) => b.after - a.after);
+  const mark = (on) => (on ? h('span', { class: 'top-tag' }, ' most likely') : null);
+  const tb = h('tbody');
+  for (const r of sorted) {
+    const ch = changeWords(r.before, r.after);
+    tb.append(h('tr', null,
+      h('th', { scope: 'row', class: 'txt' }, `${r.key}. ${r.text}`),
+      h('td', { class: `num${r.key === adj.topBefore ? ' is-top' : ''}` }, r.beforeDisplay, mark(r.key === adj.topBefore)),
+      h('td', { class: `num${r.key === adj.topAfter ? ' is-top' : ''}` }, r.afterDisplay, mark(r.key === adj.topAfter)),
+      h('td', { class: `num ev-change${ch.startsWith('up') ? ' is-up' : ch.startsWith('down') ? ' is-down' : ''}` }, ch)));
+  }
+  box.append(h('div', { class: 'table-wrap' }, h('table', { class: 'num-table ev-adjust' },
+    h('caption', { class: 'sr-only' }, 'Original probabilities and probabilities re-estimated with the cited evidence'),
+    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Option'), h('th', { scope: 'col', class: 'num' }, 'Original'),
+      h('th', { scope: 'col', class: 'num' }, 'With evidence'), h('th', { scope: 'col', class: 'num ev-change-h' }, 'Change (percentage points)'))),
+    tb)));
+  const name = (k) => (adj.rows.find((r) => r.key === k) || {}).text || k;
+  box.append(h('p', { class: 'note ev-flaw-top' }, adj.topAfter === adj.topBefore
+    ? `The most likely answer stays the same: ${name(adj.topBefore)}.`
+    : `With the cited evidence, the most likely answer changes from ${name(adj.topBefore)} to ${name(adj.topAfter)}.`));
+  return box;
+}
+
+/** A citation marker's target: the reference entry takes focus (keyboard and screen-reader users land on it) and is
+ *  highlighted; the address bar keeps no #fragment (a new run would otherwise inherit a stale one). */
+function focusReference(id) {
+  const li = document.getElementById(id);
+  if (!li) return;
+  for (const el of document.querySelectorAll('.ev-ref.is-target')) el.classList.remove('is-target');
+  li.classList.add('is-target');
+  li.focus({ preventScroll: true });
+  li.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
 // ----- Further Testing Suggestions -----
 function testsMeta(t) {
+  if (CLINICIAN_VIEW) return '';                     // where the suggestions come from is an implementation detail
   const src = t.data && t.data.source;
   const meta = t.data && t.data.meta;
   if (src === 'mock') return 'VOI · mock';
@@ -2564,7 +3356,7 @@ function renderTesting() {
     }
     case 'ok': {
       const items = Array.isArray(d.items) ? d.items : [];
-      if (!items.length) { body.append(stateLine('check-circle', 'The value-of-information system found no test likely to change the probabilities above.')); return; }
+      if (!items.length) { body.append(stateLine('check-circle', noTestText())); return; }
       body.append(suggestionsView(items, run));
       const notes = [...new Set(items.filter((it) => it && it.numbers_withheld === true).map(withheldNote))];
       for (const n of notes) body.append(h('p', { class: 'note' }, n));
@@ -2572,7 +3364,10 @@ function renderTesting() {
       if (dropped > 0) {
         body.append(h('p', { class: 'note' }, `${dropped} ${plural(dropped, 'suggestion was', 'suggestions were')} omitted because ${plural(dropped, 'it was', 'they were')} incomplete or off-topic.`));
       }
-      if (d.gate && d.gate.overridden) body.append(h('p', { class: 'note' }, 'Shown on request; the model’s leading answer is above the threshold.'));
+      if (d.gate && d.gate.overridden) {
+        body.append(h('p', { class: 'note' }, CLINICIAN_VIEW ? 'Shown on request, although the model is already fairly sure of its answer.'
+          : 'Shown on request; the model’s leading answer is above the threshold.'));
+      }
       return;
     }
     case 'gated': {
@@ -2588,19 +3383,19 @@ function renderTesting() {
       // failed or timed out, or every candidate was dropped), so it never gets the reassuring wording, whatever
       // meta.reassurance_validated says (the engine carries no reassurance for an unevaluated case)
       if (d.meta && d.meta.engine) {
-        body.append(stateLine('info', `The value-of-information system could not evaluate any test for this case. ${unaffected}`));
+        body.append(stateLine('info', `${CLINICIAN_VIEW ? 'No test could be evaluated for this case.' : 'The value-of-information system could not evaluate any test for this case.'} ${unaffected}`));
       } else {
-        body.append(stateLine('check-circle', 'The value-of-information system found no test likely to change the probabilities above.'));
+        body.append(stateLine('check-circle', noTestText()));
       }
       return;
     case 'unavailable':
       body.append(h('div', { class: 'panel' },
-        h('p', { class: 'panel-title' }, 'Value-of-information system not available'),
-        h('p', null, VOI_REASON[d.reason] || 'The value-of-information system could not be used in this build.'),
+        h('p', { class: 'panel-title' }, CLINICIAN_VIEW ? 'Testing suggestions not available' : 'Value-of-information system not available'),
+        h('p', null, CLINICIAN_VIEW ? 'Testing suggestions are not available in this version.' : (VOI_REASON[d.reason] || 'The value-of-information system could not be used in this build.')),
         h('p', { class: 'panel-foot' }, unaffected)));
       return;
     case 'timeout':
-      body.append(stateLine('clock', `The value-of-information system did not answer within ${voiCfg.timeout_s ?? 45} s. ${unaffected}`, true),
+      body.append(stateLine('clock', `${CLINICIAN_VIEW ? 'The testing suggestions did not arrive in time.' : `The value-of-information system did not answer within ${voiCfg.timeout_s ?? 45} s.`} ${unaffected}`, true),
         h('div', { class: 'state-actions' }, retry()));
       return;
     case 'token':
@@ -2615,7 +3410,7 @@ function renderTesting() {
     default: {
       let why = d.error_class || 'error';
       if (d.reason === 'budget_exceeded') why = `it exceeded its ${voiCfg.max_model_calls ?? 40} model-call budget`;
-      body.append(stateLine('alert-triangle', `The value-of-information system failed (${why}). ${unaffected}`, true),
+      body.append(stateLine('alert-triangle', `${CLINICIAN_VIEW ? 'The testing suggestions could not be computed.' : `The value-of-information system failed (${why}).`} ${unaffected}`, true),
         h('div', { class: 'state-actions' }, retry()));
     }
   }
@@ -2636,10 +3431,23 @@ function valueBands() {
 
 function valueTipText() {
   const { high, medium } = valueBands();
+  if (CLINICIAN_VIEW) {
+    return 'How much this test’s result could change the probabilities above. '
+      + `High: at least a ${oneIn(high.p_top_changes)} chance its result changes the most likely answer, or it would narrow down the answers a lot. `
+      + `Medium: at least a ${oneIn(medium.p_top_changes)} chance, or a moderate narrowing. Low: less than that.`;
+  }
   return 'How much this test’s result could change the probabilities above. '
     + `High: at least a ${fmtPct(high.p_top_changes)} chance the leading answer changes, or at least ${fmtPct(high.uncertainty_reduction)} of the uncertainty removed. `
-    + `Medium: at least ${fmtPct(medium.p_top_changes)} or ${fmtPct(medium.uncertainty_reduction)}. Low: less. `
-    + 'Provisional thresholds; a rating stated by the value-of-information system is used as given.';
+    + `Medium: at least a ${fmtPct(medium.p_top_changes)} chance the leading answer changes, or at least ${fmtPct(medium.uncertainty_reduction)} of the uncertainty removed. Low: less.`
+    + ' Provisional thresholds; a rating stated by the value-of-information system is used as given.';
+}
+
+/** A chance as "1-in-N" when it is close to one (0.25 -> "1-in-4"), else as a percentage. */
+export function oneIn(p) {
+  const x = Number(p);
+  if (!(x > 0 && x <= 1)) return fmtPct(x);
+  const k = Math.round(1 / x);
+  return Math.abs(1 / k - x) < 0.005 ? `1-in-${k}` : fmtPct(x);
 }
 
 /** Further Testing Suggestions as a two-column list: suggestion on the left, a Value pill (word + 3-dot level)
@@ -2710,16 +3518,39 @@ function shiftView(sh, texts) {
 
 const WITHHELD_NOTE = 'Numeric chances are withheld until the value-of-information forecasts are validated.';
 const WITHHELD_REASSURANCE_NOTE = 'Numeric chances are shown only for the recommended tests until the value-of-information reassurance statements are validated.';
+// clinician view: the same facts without naming the system
+const WITHHELD_NOTE_CLINICAL = 'Chances for each possible result are not shown in this version.';
+const WITHHELD_REASSURANCE_NOTE_CLINICAL = 'Numeric chances are shown only for the recommended tests while the others are still being validated.';
 
 // which validation gate withheld a row's numbers (the engine binding's withheld_reason); the forecasts gate otherwise
 function withheldNote(it) {
-  return it && it.withheld_reason === 'reassurance_not_validated' ? WITHHELD_REASSURANCE_NOTE : WITHHELD_NOTE;
+  const reassurance = it && it.withheld_reason === 'reassurance_not_validated';
+  if (CLINICIAN_VIEW) return reassurance ? WITHHELD_REASSURANCE_NOTE_CLINICAL : WITHHELD_NOTE_CLINICAL;
+  return reassurance ? WITHHELD_REASSURANCE_NOTE : WITHHELD_NOTE;
+}
+
+function noTestText() {
+  return CLINICIAN_VIEW ? 'No test was found that is likely to change the probabilities above.'
+    : 'The value-of-information system found no test likely to change the probabilities above.';
 }
 
 function valueNote(v, ei, withheld) {
-  if (!v || !v.band) return 'Not rated: the value-of-information system reported no comparable impact figures.';
+  if (!v || !v.band) return CLINICIAN_VIEW ? 'Not rated: no comparable impact figures were available.' : 'Not rated: the value-of-information system reported no comparable impact figures.';
   const label = bandView(v.band).label;
-  if (v.source === 'voi') return `Rated ${label} by the value-of-information system.`;
+  if (v.source === 'voi') return CLINICIAN_VIEW ? `Rated ${label}.` : `Rated ${label} by the value-of-information system.`;
+  if (withheld && CLINICIAN_VIEW) {
+    const basis = Array.isArray(v.basis) ? v.basis : [];
+    const what = basis.filter((b) => b === 'p_top_changes' || b === 'uncertainty_reduction');
+    if (v.band === 'low') return 'Rated Low: its result is unlikely to change the probabilities much.';
+    if (v.band === 'high') {
+      return basis.includes('p_top_changes') ? 'Rated High: its result has a good chance of changing which answer is most likely.'
+        : 'Rated High: its result would narrow down the likely answers a lot.';
+    }
+    if (basis.includes('p_top_changes') && !basis.includes('uncertainty_reduction')) {
+      return `Rated ${label}: its result could change which answer is most likely.`;
+    }
+    return what.length || basis.length ? `Rated ${label}: its result would narrow down the likely answers moderately.` : `Rated ${label}.`;
+  }
   if (withheld) {
     const basis = Array.isArray(v.basis) ? v.basis : [];
     const what = [];
@@ -2730,12 +3561,18 @@ function valueNote(v, ei, withheld) {
       : `Rated ${label} from the value-of-information metrics.`;
   }
   const vb = valueBands();
+  if (v.band === 'low' && CLINICIAN_VIEW) return 'Rated Low: its result is unlikely to change the probabilities much.';
   if (v.band === 'low') {
     return `Rated Low: under the Medium thresholds (a ${fmtPct(vb.medium.p_top_changes)} chance of changing the leading answer, or ${fmtPct(vb.medium.uncertainty_reduction)} of the uncertainty removed).`;
   }
   const rule = vb[v.band] || {};
   const why = [];
   const basis = Array.isArray(v.basis) ? v.basis : [];
+  if (CLINICIAN_VIEW) {
+    if (basis.includes('p_top_changes')) why.push(`a ${fmtPct(num(ei.p_top_changes))} chance of changing the most likely answer; ${label} starts at ${fmtPct(rule.p_top_changes)}`);
+    if (basis.includes('uncertainty_reduction')) why.push(`it narrows the answers by ${fmtPct(num(ei.uncertainty_reduction))} on average; ${label} starts at ${fmtPct(rule.uncertainty_reduction)}`);
+    return why.length ? `Rated ${label}: ${why.join(', and ')}.` : `Rated ${label}.`;
+  }
   if (basis.includes('p_top_changes')) why.push(`the chance the leading answer changes (${fmtPct(num(ei.p_top_changes))}) is at least ${fmtPct(rule.p_top_changes)}`);
   if (basis.includes('uncertainty_reduction')) why.push(`the uncertainty removed (${fmtPct(num(ei.uncertainty_reduction))}) is at least ${fmtPct(rule.uncertainty_reduction)}`);
   return why.length ? `Rated ${label}: ${why.join(', and ')}.` : `Rated ${label}.`;
@@ -2757,11 +3594,16 @@ function suggestionPanel(it, texts, id) {
     }
     panel.append(ul);
     if (!withheld && it.results_sum_ok === false) panel.append(h('p', { class: 'res-note warn-text' }, 'result probabilities don’t sum to 1'));
-    if (!withheld && pr.some((r) => r.shift)) panel.append(h('p', { class: 'res-note' }, 'If-result values are hypothetical; the probabilities above are unchanged.'));
+    if (!withheld && pr.some((r) => r.shift)) {
+      panel.append(h('p', { class: 'res-note' }, CLINICIAN_VIEW
+        ? 'The values after each result show what the probabilities would become if that result came back; the probabilities above do not change.'
+        : 'If-result values are hypothetical; the probabilities above are unchanged.'));
+    }
   }
   const ei = it.expected_impact || {};
   if (withheld) {
-    panel.append(h('p', { class: 'res-note' }, withheldNote(it)));
+    // the clinician view says it once, under the list (not in every expanded row)
+    if (!CLINICIAN_VIEW) panel.append(h('p', { class: 'res-note' }, withheldNote(it)));
     panel.append(h('p', { class: 'res-note' }, valueNote(it.value, ei, true)));
     if (it.cost_note) panel.append(h('p', { class: 'cost' }, icon('clock', 'icon--sm'), h('span', null, String(it.cost_note))));
     return panel;
@@ -2770,9 +3612,10 @@ function suggestionPanel(it, texts, id) {
   panel.append(h('div', { class: 'impact' },
     h('span', { class: 'impact-item' }, 'Leading answer changes:', h('b', null, pTop == null ? '—' : fmtPct(pTop)),
       tip('Chance, before testing, that this test’s result would make a different answer the most likely.', 'About leading answer changes')),
-    h('span', { class: 'impact-item' }, 'Uncertainty reduced:',
+    h('span', { class: 'impact-item' }, CLINICIAN_VIEW ? 'Narrows the answers by (on average):' : 'Uncertainty reduced:',
       h('b', { title: ei.uncertainty_raw != null ? `reported as ${ei.uncertainty_raw}` : null }, fmtUncertainty(ei.uncertainty_reduction, ei.uncertainty_unit)),
-      tip('Expected relative reduction in the entropy of the probabilities above.', 'About uncertainty reduced'))));
+      tip(CLINICIAN_VIEW ? 'How much this test’s result is expected to narrow down the answers above, on average.'
+        : 'Expected relative reduction in the entropy of the probabilities above.', 'About uncertainty reduced'))));
   panel.append(h('p', { class: 'res-note' }, valueNote(it.value, ei)));
   if (it.cost_note) panel.append(h('p', { class: 'cost' }, icon('clock', 'icon--sm'), h('span', null, String(it.cost_note))));
   return panel;
@@ -2781,31 +3624,66 @@ function suggestionPanel(it, texts, id) {
 // ===========================================================================
 // Copy, toasts, global keys
 // ===========================================================================
-async function copyResult() {
-  const run = S.run;
-  if (!run || !run.decide || run.probs.state !== 'ok') return;
+/** The copied result (question, probabilities, rationale, cited revision with its references and any re-estimate,
+ *  test names; never the case). In the clinician view it says where the numbers come from, never how they were
+ *  produced. Exported for the tests (node: no DOM needed). */
+export function resultText(run, label = modelLabel(run)) {
   const vm = probModel(run.decide, run.inputs.mode);
   const lines = [];
   lines.push(`Question: ${run.inputs.question}`);
   lines.push('');
   const mock = isMockRun(run);
-  const orders = ordersNote(run.decide.protocol);
-  lines.push(`Probabilities (${modelLabel(run)}; answer-probability readout, thinking off${orders ? `, ${orders}` : ''}${mock ? '; MOCK DATA, not from a model' : ''}):`);
-  for (const o of vm.sorted) lines.push(`${o.key}. ${o.text}: ${o.display} (p = ${fixed(o.prob, 4)})`);
-  if (vm.conf) lines.push(`Confidence: ${vm.conf.display} (${CONF_METHOD[vm.conf.method] || vm.conf.method})`);
+  if (CLINICIAN_VIEW) {
+    lines.push(`Probabilities (${label}):`);
+    for (const o of vm.sorted) lines.push(`${o.key}. ${o.text}: ${o.display}`);
+    if (vm.conf) lines.push(`Confidence: ${vm.conf.display} (how concentrated the probability is on one answer)`);
+  } else {
+    const orders = ordersNote(run.decide.protocol);
+    lines.push(`Probabilities (${label}; answer-probability readout, thinking off${orders ? `, ${orders}` : ''}${mock ? '; MOCK DATA, not from a model' : ''}):`);
+    for (const o of vm.sorted) lines.push(`${o.key}. ${o.text}: ${o.display} (p = ${fixed(o.prob, 4)})`);
+    if (vm.conf) lines.push(`Confidence: ${vm.conf.display} (${CONF_METHOD[vm.conf.method] || vm.conf.method})`);
+  }
+  const note = lookupNote(run.decide);
+  if (note) lines.push(`Note: ${note}`);
   const r = run.rationale;
-  if (r.state === 'ok' && r.data && r.data.text) {
-    lines.push('', 'Rationale (model-generated explanation of the probabilities):', String(r.data.text));
+  if (r && r.state === 'ok' && r.data && r.data.text) {
+    lines.push('', !mock ? 'Rationale (model-generated explanation of the probabilities):'
+      : CLINICIAN_VIEW ? 'Rationale (simulated explanation, not written by the model):'
+        : 'Rationale (mock explanation, not written by a model):', String(r.data.text));
+  }
+  const ev = run.evidence;
+  if (ev && ev.state === 'ok' && ev.data && ev.data.text) {
+    lines.push('', 'Rationale revised with cited evidence (written by the model from the PubMed abstracts it found):', String(ev.data.text));
+    if (ev.data.partial === true) lines.push('(Partial results: some PubMed searches failed.)');
+    for (const ref of evidenceRefs(ev.data.references)) {
+      const badge = studyTypeBadge(ref.study_type);
+      lines.push(`[${ref.n}] ${badge ? `(${badge.label}) ` : ''}${referenceLine(ref)}${pubmedHref(ref.pmid) ? ` PMID ${ref.pmid}` : ''}`);
+    }
+    const fc = flawCheck(ev.data);
+    const adj = fc && fc.flagged ? adjustedRows(run.decide, ev.data) : null;
+    if (fc && !fc.flagged) lines.push('', FLAW_CLEAR);
+    else if (fc && !adj) lines.push('', `${FLAW_TITLE} The probabilities were not re-estimated.`);
+    else if (adj) {
+      lines.push('', FLAW_TITLE, FLAW_BODY, 'Re-estimate with cited evidence (original estimate in brackets):');
+      for (const x of [...adj.rows].sort((a, b) => b.after - a.after)) lines.push(`${x.key}. ${x.text}: ${x.afterDisplay} (original ${x.beforeDisplay})`);
+    }
   }
   const t = run.testing;
-  if (t.state === 'ok' && t.data && Array.isArray(t.data.items) && t.data.items.length) {
+  if (t && t.state === 'ok' && t.data && Array.isArray(t.data.items) && t.data.items.length) {
     lines.push('', 'Further testing suggestions (value):');
     t.data.items.forEach((it) => {
       const band = it.value && it.value.band;
       lines.push(`- ${it.test}: ${bandView(band).label} ${bandDots(band)}`);
     });
   }
-  const text = lines.join('\n');
+  if (CLINICIAN_VIEW) lines.push('', PROTOTYPE_LINE);
+  return lines.join('\n');
+}
+
+async function copyResult() {
+  const run = S.run;
+  if (!run || !run.decide || run.probs.state !== 'ok') return;
+  const text = resultText(run, modelLabel(run));   // the label names the run's source (recorded / mock / live)
   let ok = false;
   try {
     if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; }
