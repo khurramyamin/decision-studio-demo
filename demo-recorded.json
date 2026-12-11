@@ -66,6 +66,765 @@
   ]
  },
  "samples": {
+  "pelvic-bulge-older-woman": {
+   "label": "Pelvic bulge · older woman",
+   "mode": "given",
+   "case": "A 79-year-old woman comes to the physician because of a 1-month history of difficulty starting urination and a vague sensation of fullness in the pelvis. Pelvic speculum examination in the lithotomy position shows a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough.",
+   "question": "Which of the following is the most likely cause of this patient's symptoms?",
+   "options": [
+    "Vaginal rhabdomyosarcoma",
+    "Cystocele",
+    "Rectocele",
+    "Uterine leiomyomata",
+    "None of the above",
+    "I don't know or cannot answer"
+   ],
+   "n": null,
+   "runs": [
+    {
+     "config": "default",
+     "mode": "given",
+     "n": null,
+     "candidates": null,
+     "request": {
+      "case": "A 79-year-old woman comes to the physician because of a 1-month history of difficulty starting urination and a vague sensation of fullness in the pelvis. Pelvic speculum examination in the lithotomy position shows a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough.",
+      "question": "Which of the following is the most likely cause of this patient's symptoms?",
+      "mode": "given",
+      "options": [
+       "Vaginal rhabdomyosarcoma",
+       "Cystocele",
+       "Rectocele",
+       "Uterine leiomyomata",
+       "None of the above",
+       "I don't know or cannot answer"
+      ]
+     },
+     "decide": {
+      "mode": "given",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Vaginal rhabdomyosarcoma",
+        "prob": 0.004546894365655882,
+        "raw_prob": 0.004546894365655882,
+        "display": "0.5%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "Cystocele",
+        "prob": 0.9702300992578635,
+        "raw_prob": 0.9702300992578635,
+        "display": "97%",
+        "something_else": false
+       },
+       {
+        "key": "C",
+        "text": "Rectocele",
+        "prob": 0.0038606444231067583,
+        "raw_prob": 0.0038606444231067583,
+        "display": "0.4%",
+        "something_else": false
+       },
+       {
+        "key": "D",
+        "text": "Uterine leiomyomata",
+        "prob": 0.0011768158396043467,
+        "raw_prob": 0.0011768158396043467,
+        "display": "0.1%",
+        "something_else": false
+       },
+       {
+        "key": "E",
+        "text": "None of the above",
+        "prob": 0.007258329101932464,
+        "raw_prob": 0.007258329101932464,
+        "display": "0.7%",
+        "something_else": false
+       },
+       {
+        "key": "F",
+        "text": "I don't know or cannot answer",
+        "prob": 0.012927217011837086,
+        "raw_prob": 0.012927217011837086,
+        "display": "1.3%",
+        "something_else": false
+       }
+      ],
+      "top_key": "B",
+      "top_named_key": "B",
+      "binary": false,
+      "mass": 0.9956712128487364,
+      "uncertainty": {
+       "top_named_prob": 0.9702300992578635,
+       "runner_up_key": "F",
+       "margin": 0.9573028822460264,
+       "norm_entropy": 0.09778132807591822,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.9642761191094362,
+       "display": "96.4%",
+       "method": "chance_top",
+       "k": 6,
+       "p_max": 0.9702300992578635
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 6
+      },
+      "timing_ms": 374
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms of difficulty starting urination and pelvic fullness, combined with the observation of a pink structure protruding from the anterior vaginal wall upon coughing, are characteristic of a cystocele. A cystocele occurs when the bladder descends into the vaginal canal, often due to pelvic floor weakness. Rectocele would involve protrusion from the posterior vaginal wall, and uterine leiomyomata or vaginal rhabdomyosarcoma are less likely given the clinical presentation. The diagnosis is supported by the physical examination findings and the patient's urinary symptoms, which are consistent with bladder prolapse. Further imaging or urodynamic testing could provide additional confirmation, but the clinical picture strongly suggests a cystocele.",
+       "words": 107,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 4243
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms of difficulty starting urination and pelvic fullness, combined with the observation of a structure protruding from the anterior vaginal wall during coughing, are classic findings of a cystocele. A cystocele occurs when the bladder herniates into the anterior vaginal wall, often due to pelvic floor weakness. Rectocele is less likely as it involves herniation of the rectum into the posterior vaginal wall, and uterine leiomyomata typically present with abnormal uterine bleeding or pressure symptoms rather than anterior vaginal wall protrusion. Vaginal rhabdomyosarcoma is a rare malignancy that would typically present with a mass rather than a protrusion during coughing.",
+       "words": 102,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 3890
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms and physical examination findings are consistent with a cystocele. Cystocele is a common condition in postmenopausal women, characterized by the herniation of the bladder into the anterior vaginal wall. The patient's difficulty starting urination and sensation of fullness in the pelvis are typical symptoms of cystocele. The presence of a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough is a classic finding on physical examination. Other conditions such as vaginal rhabdomyosarcoma, rectocele, and uterine leiomyomata are less likely to cause these symptoms and findings.",
+       "words": 99,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 3984
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms of urinary hesitancy and pelvic fullness, combined with the observation of a protrusion from the anterior vaginal wall during coughing, are characteristic of a cystocele. A cystocele occurs when the bladder herniates into the vaginal vault due to weakened pelvic floor support, often exacerbated by increased intra-abdominal pressure. Rectocele would present with a posterior vaginal wall protrusion and defecatory dysfunction, while uterine leiomyomata typically cause uterine enlargement or abnormal bleeding. Vaginal rhabdomyosarcoma is an uncommon malignancy and is unlikely given the clinical presentation. The diagnosis is supported by the patient's age and the physical examination findings.",
+       "words": 99,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 3982
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms and physical examination findings are consistent with a cystocele, which is a protrusion of the bladder into the anterior vaginal wall. Cystocele is the most common type of pelvic organ prolapse and is more common in postmenopausal women. The patient's age and symptoms of difficulty starting urination and pelvic fullness are consistent with this diagnosis. The physical examination finding of a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough is also consistent with a cystocele. The other options are less likely given the patient's age and symptoms.",
+       "words": 102,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 3802
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms of difficulty starting urination and pelvic fullness, combined with the observation of a pink structure protruding from the anterior vaginal wall upon coughing, are highly suggestive of a cystocele. A cystocele occurs when the bladder herniates into the anterior vaginal wall, often due to pelvic floor weakness. In contrast, a rectocele would involve the posterior vaginal wall, and uterine leiomyomata would typically present as a midline mass. Vaginal rhabdomyosarcoma is a rare malignancy and less likely given the clinical presentation. The diagnosis is supported by the physical examination findings and the patient's symptoms, although further imaging or urodynamic testing could provide more definitive confirmation.",
+       "words": 107,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 4191
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.9702300992578635,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Urinalysis",
+        "why": "Evaluated; below the reporting threshold (lab; model-suggested).",
+        "possible_results": [
+         {
+          "result": "Normal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Infection",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Hematuria",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Other",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Cost tier 1 of 4 · result in about 30 min"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 8,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "no_informative_test",
+       "engine_kind": "multiclass",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 1,
+       "recommended": 0,
+       "excluded": 0,
+       "calls": {
+        "anchor": 1,
+        "forecast": 1,
+        "counterfactual": 5,
+        "other": 0,
+        "generation": 1,
+        "scoring": 7,
+        "total": 8
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 2.9e-05,
+       "seconds": 10.62
+      },
+      "timing_ms": 10631
+     }
+    },
+    {
+     "config": "open_n8",
+     "mode": "open",
+     "n": 8,
+     "candidates": {
+      "candidates": [
+       "Cystocele",
+       "Uterine prolapse",
+       "Rectocele",
+       "Urethral prolapse",
+       "Vaginal vault prolapse",
+       "Pelvic organ prolapse",
+       "Bladder prolapse",
+       "Urethral diverticulum"
+      ],
+      "generated": 8,
+      "dropped_duplicates": 0,
+      "dropped_reserved": 0,
+      "dropped_off_topic": 0,
+      "prompt_version": "studio-cand-2026-12-09.1",
+      "timing_ms": 1638
+     },
+     "request": {
+      "case": "A 79-year-old woman comes to the physician because of a 1-month history of difficulty starting urination and a vague sensation of fullness in the pelvis. Pelvic speculum examination in the lithotomy position shows a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough.",
+      "question": "Which of the following is the most likely cause of this patient's symptoms?",
+      "mode": "open",
+      "options": [
+       "Cystocele",
+       "Uterine prolapse",
+       "Rectocele",
+       "Urethral prolapse",
+       "Vaginal vault prolapse",
+       "Pelvic organ prolapse",
+       "Bladder prolapse",
+       "Urethral diverticulum"
+      ]
+     },
+     "decide": {
+      "mode": "open",
+      "backend": "live",
+      "options": [
+       {
+        "key": "A",
+        "text": "Cystocele",
+        "prob": 0.3601938155932868,
+        "raw_prob": 0.3601938155932868,
+        "display": "36%",
+        "something_else": false
+       },
+       {
+        "key": "B",
+        "text": "Uterine prolapse",
+        "prob": 0.009418088048132075,
+        "raw_prob": 0.009418088048132075,
+        "display": "0.9%",
+        "something_else": false
+       },
+       {
+        "key": "C",
+        "text": "Rectocele",
+        "prob": 0.009768007339444973,
+        "raw_prob": 0.009768007339444973,
+        "display": "1.0%",
+        "something_else": false
+       },
+       {
+        "key": "D",
+        "text": "Urethral prolapse",
+        "prob": 0.5218382410834724,
+        "raw_prob": 0.5218382410834724,
+        "display": "52%",
+        "something_else": false
+       },
+       {
+        "key": "E",
+        "text": "Vaginal vault prolapse",
+        "prob": 0.004011931909465903,
+        "raw_prob": 0.004011931909465903,
+        "display": "0.4%",
+        "something_else": false
+       },
+       {
+        "key": "F",
+        "text": "Pelvic organ prolapse",
+        "prob": 0.015983756513908102,
+        "raw_prob": 0.015983756513908102,
+        "display": "1.6%",
+        "something_else": false
+       },
+       {
+        "key": "G",
+        "text": "Bladder prolapse",
+        "prob": 0.04811423442395134,
+        "raw_prob": 0.04811423442395134,
+        "display": "4.8%",
+        "something_else": false
+       },
+       {
+        "key": "H",
+        "text": "Urethral diverticulum",
+        "prob": 0.02214573489207602,
+        "raw_prob": 0.02214573489207602,
+        "display": "2.2%",
+        "something_else": false
+       },
+       {
+        "key": "I",
+        "text": "Something else",
+        "prob": 0.008526190196262464,
+        "raw_prob": 0.008526190196262464,
+        "display": "0.9%",
+        "something_else": true
+       }
+      ],
+      "top_key": "D",
+      "top_named_key": "D",
+      "binary": false,
+      "mass": 0.967328446731073,
+      "uncertainty": {
+       "top_named_prob": 0.5218382410834724,
+       "runner_up_key": "A",
+       "margin": 0.16164442549018565,
+       "norm_entropy": 0.5259318602793642,
+       "something_else_leads": false
+      },
+      "confidence": {
+       "value": 0.46206802121890644,
+       "display": "46.2%",
+       "method": "chance_top",
+       "k": 9,
+       "p_max": 0.5218382410834724
+      },
+      "calibration": {
+       "method": "identity",
+       "applied": false
+      },
+      "protocol": {
+       "readout": "answer_probability",
+       "thinking": false,
+       "prompt_variant": "eval",
+       "option_orders": 8
+      },
+      "timing_ms": 438
+     },
+     "rationale": {
+      "0": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "Urethral prolapse is the most likely diagnosis because the patient is postmenopausal and presents with a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall upon coughing. Cystocele is a plausible alternative because it also presents with a protrusion of the anterior vaginal wall, but it typically involves the bladder rather than the urethra. Other forms of pelvic organ prolapse, such as uterine or vaginal vault prolapse, are less likely given the location of the protrusion. Urethral diverticulum is also less likely because it typically presents with urinary symptoms rather than a visible protrusion. Further evaluation would be necessary to confirm the diagnosis.",
+       "words": 107,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 3945
+      },
+      "1": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms and physical examination findings are most consistent with urethral prolapse. The pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient coughs is a characteristic finding of urethral prolapse. Cystocele is also a plausible diagnosis, as it can present with similar symptoms and findings. However, the specific location of the prolapsed tissue at the vaginal introitus and its protrusion with coughing make urethral prolapse more likely. Further evaluation, such as a cystoscopy or imaging studies, would be necessary to confirm the diagnosis and rule out other causes of pelvic organ prolapse.",
+       "words": 100,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 3878
+      },
+      "2": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms of difficulty starting urination and pelvic fullness, combined with the observation of a pink structure protruding from the anterior vaginal wall upon coughing, are most consistent with urethral prolapse. This condition is more common in postmenopausal women and often presents with these specific urinary and physical findings. Cystocele is a plausible alternative as it also involves anterior vaginal wall protrusion and can cause similar urinary symptoms, though it typically presents as a larger bulge. The absence of a detailed physical examination and imaging makes it difficult to definitively distinguish between these two conditions, but the specific presentation of a pink structure at the vaginal introitus strongly favors urethral prolapse.",
+       "words": 112,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 3973
+      },
+      "3": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms and physical examination findings are most consistent with urethral prolapse. The pink structure at the vaginal introitus that protrudes from the anterior vaginal wall with coughing is a characteristic finding of urethral prolapse. Cystocele is also a plausible cause of the patient's symptoms, as it can present with a bulge in the anterior vaginal wall and urinary symptoms. However, the specific location of the protrusion at the vaginal introitus is more typical of urethral prolapse. The absence of further diagnostic information, such as imaging or cystoscopy, limits the ability to definitively distinguish between these two conditions.",
+       "words": 99,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 3822
+      },
+      "4": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms and physical examination findings are most consistent with urethral prolapse. The protrusion of a pink structure at the vaginal introitus from the anterior vaginal wall upon coughing is a characteristic finding of urethral prolapse, which often presents with urinary symptoms such as difficulty initiating urination and a sensation of pelvic fullness. Cystocele is a plausible alternative diagnosis, as it also involves protrusion from the anterior vaginal wall, but it typically presents with a bulge of the bladder rather than a distinct pink structure at the introitus. Other forms of pelvic organ prolapse are less likely given the specific location and appearance of the protruding structure.",
+       "words": 108,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 3881
+      },
+      "5": {
+       "mode": "separate",
+       "max_tokens": 200,
+       "prompt_version": "studio-rat-2026-12-09.1",
+       "code": null,
+       "text": "The patient's symptoms of difficulty starting urination and pelvic fullness, combined with the observation of a pink structure protruding from the anterior vaginal wall upon coughing, are most consistent with urethral prolapse. This condition is more common in postmenopausal women and often presents with a visible urethral protrusion. Cystocele is a plausible alternative as it also involves anterior vaginal wall protrusion, but the specific description of a pink structure at the introitus is more characteristic of urethral prolapse. Other forms of pelvic organ prolapse are less likely given the localized findings. Further diagnostic evaluation, such as a cystoscopy or imaging, would be necessary to confirm the diagnosis and rule out other causes.",
+       "words": 112,
+       "truncated": false,
+       "off_topic_removed": 0,
+       "numbers": {
+        "include_numbers": false,
+        "policy": "strip_sentence",
+        "flagged": 0,
+        "removed": 0,
+        "spans": []
+       },
+       "state": "ok",
+       "timing_ms": 4117
+      }
+     },
+     "testing": {
+      "gate": {
+       "trigger": "always",
+       "top_named_prob": 0.5218382410834724,
+       "threshold": null,
+       "overridden": false
+      },
+      "items": [
+       {
+        "rank": 1,
+        "test": "Physical examination",
+        "why": "Most likely to change the leading answer (exam; model-suggested).",
+        "possible_results": [
+         {
+          "result": "Urethral prolapse",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Cystocele",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Bladder prolapse",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "high",
+         "source": "thresholds",
+         "basis": [
+          "p_top_changes"
+         ]
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Cost tier 1 of 4"
+       },
+       {
+        "rank": 2,
+        "test": "MRI of the pelvis",
+        "why": "Evaluated; below the reporting threshold (exam; model-suggested, uncatalogued).",
+        "possible_results": [
+         {
+          "result": "Normal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Abnormal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       },
+       {
+        "rank": 3,
+        "test": "Cystoscopy",
+        "why": "Evaluated; below the reporting threshold (exam; model-suggested, uncatalogued). Estimate may be unstable.",
+        "possible_results": [
+         {
+          "result": "Normal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "Abnormal",
+          "prob": null,
+          "shift": null
+         },
+         {
+          "result": "indeterminate or other",
+          "prob": null,
+          "shift": null
+         }
+        ],
+        "results_sum_ok": null,
+        "expected_impact": {
+         "p_top_changes": null,
+         "uncertainty_reduction": null,
+         "uncertainty_unit": null,
+         "uncertainty_raw": null
+        },
+        "value": {
+         "band": "low",
+         "source": "thresholds",
+         "basis": []
+        },
+        "numbers_withheld": true,
+        "withheld_reason": "forecasts_not_validated",
+        "cost_note": "Typical cost tier 1 of 4 for its kind"
+       }
+      ],
+      "dropped": 0,
+      "source": "engine",
+      "reason": null,
+      "error_class": null,
+      "model_calls": 29,
+      "state": "ok",
+      "meta": {
+       "engine": "engine",
+       "voi_version": "voi-2026-12-09.1",
+       "engine_status": "computed",
+       "engine_kind": "open",
+       "trigger_mode": "always",
+       "posterior_mode": "anchor_D",
+       "forecasts_validated": false,
+       "reassurance_validated": false,
+       "numbers_shown": false,
+       "candidates_evaluated": 6,
+       "recommended": 1,
+       "excluded": 2,
+       "calls": {
+        "anchor": 1,
+        "forecast": 8,
+        "counterfactual": 19,
+        "other": 0,
+        "generation": 1,
+        "scoring": 28,
+        "total": 29
+       },
+       "budget": {
+        "max_model_calls": 40,
+        "max_scoring_calls": 39,
+        "n_screen": 12,
+        "k_keep": 6,
+        "engine_timeout_s": 358.0
+       },
+       "anchor_drift_max_abs": 0.011639,
+       "seconds": 13.48
+      },
+      "timing_ms": 13494
+     }
+    }
+   ]
+  },
   "flank-pain-with-daily-aspirin": {
    "label": "Flank pain with daily aspirin",
    "mode": "given",
@@ -4173,765 +4932,6 @@
        "seconds": 13.787
       },
       "timing_ms": 13800
-     }
-    }
-   ]
-  },
-  "pelvic-bulge-older-woman": {
-   "label": "Pelvic bulge · older woman",
-   "mode": "given",
-   "case": "A 79-year-old woman comes to the physician because of a 1-month history of difficulty starting urination and a vague sensation of fullness in the pelvis. Pelvic speculum examination in the lithotomy position shows a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough.",
-   "question": "Which of the following is the most likely cause of this patient's symptoms?",
-   "options": [
-    "Vaginal rhabdomyosarcoma",
-    "Cystocele",
-    "Rectocele",
-    "Uterine leiomyomata",
-    "None of the above",
-    "I don't know or cannot answer"
-   ],
-   "n": null,
-   "runs": [
-    {
-     "config": "default",
-     "mode": "given",
-     "n": null,
-     "candidates": null,
-     "request": {
-      "case": "A 79-year-old woman comes to the physician because of a 1-month history of difficulty starting urination and a vague sensation of fullness in the pelvis. Pelvic speculum examination in the lithotomy position shows a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough.",
-      "question": "Which of the following is the most likely cause of this patient's symptoms?",
-      "mode": "given",
-      "options": [
-       "Vaginal rhabdomyosarcoma",
-       "Cystocele",
-       "Rectocele",
-       "Uterine leiomyomata",
-       "None of the above",
-       "I don't know or cannot answer"
-      ]
-     },
-     "decide": {
-      "mode": "given",
-      "backend": "live",
-      "options": [
-       {
-        "key": "A",
-        "text": "Vaginal rhabdomyosarcoma",
-        "prob": 0.004546894365655882,
-        "raw_prob": 0.004546894365655882,
-        "display": "0.5%",
-        "something_else": false
-       },
-       {
-        "key": "B",
-        "text": "Cystocele",
-        "prob": 0.9702300992578635,
-        "raw_prob": 0.9702300992578635,
-        "display": "97%",
-        "something_else": false
-       },
-       {
-        "key": "C",
-        "text": "Rectocele",
-        "prob": 0.0038606444231067583,
-        "raw_prob": 0.0038606444231067583,
-        "display": "0.4%",
-        "something_else": false
-       },
-       {
-        "key": "D",
-        "text": "Uterine leiomyomata",
-        "prob": 0.0011768158396043467,
-        "raw_prob": 0.0011768158396043467,
-        "display": "0.1%",
-        "something_else": false
-       },
-       {
-        "key": "E",
-        "text": "None of the above",
-        "prob": 0.007258329101932464,
-        "raw_prob": 0.007258329101932464,
-        "display": "0.7%",
-        "something_else": false
-       },
-       {
-        "key": "F",
-        "text": "I don't know or cannot answer",
-        "prob": 0.012927217011837086,
-        "raw_prob": 0.012927217011837086,
-        "display": "1.3%",
-        "something_else": false
-       }
-      ],
-      "top_key": "B",
-      "top_named_key": "B",
-      "binary": false,
-      "mass": 0.9956712128487364,
-      "uncertainty": {
-       "top_named_prob": 0.9702300992578635,
-       "runner_up_key": "F",
-       "margin": 0.9573028822460264,
-       "norm_entropy": 0.09778132807591822,
-       "something_else_leads": false
-      },
-      "confidence": {
-       "value": 0.9642761191094362,
-       "display": "96.4%",
-       "method": "chance_top",
-       "k": 6,
-       "p_max": 0.9702300992578635
-      },
-      "calibration": {
-       "method": "identity",
-       "applied": false
-      },
-      "protocol": {
-       "readout": "answer_probability",
-       "thinking": false,
-       "prompt_variant": "eval",
-       "option_orders": 6
-      },
-      "timing_ms": 374
-     },
-     "rationale": {
-      "0": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms of difficulty starting urination and pelvic fullness, combined with the observation of a pink structure protruding from the anterior vaginal wall upon coughing, are characteristic of a cystocele. A cystocele occurs when the bladder descends into the vaginal canal, often due to pelvic floor weakness. Rectocele would involve protrusion from the posterior vaginal wall, and uterine leiomyomata or vaginal rhabdomyosarcoma are less likely given the clinical presentation. The diagnosis is supported by the physical examination findings and the patient's urinary symptoms, which are consistent with bladder prolapse. Further imaging or urodynamic testing could provide additional confirmation, but the clinical picture strongly suggests a cystocele.",
-       "words": 107,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 4243
-      },
-      "1": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms of difficulty starting urination and pelvic fullness, combined with the observation of a structure protruding from the anterior vaginal wall during coughing, are classic findings of a cystocele. A cystocele occurs when the bladder herniates into the anterior vaginal wall, often due to pelvic floor weakness. Rectocele is less likely as it involves herniation of the rectum into the posterior vaginal wall, and uterine leiomyomata typically present with abnormal uterine bleeding or pressure symptoms rather than anterior vaginal wall protrusion. Vaginal rhabdomyosarcoma is a rare malignancy that would typically present with a mass rather than a protrusion during coughing.",
-       "words": 102,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 3890
-      },
-      "2": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms and physical examination findings are consistent with a cystocele. Cystocele is a common condition in postmenopausal women, characterized by the herniation of the bladder into the anterior vaginal wall. The patient's difficulty starting urination and sensation of fullness in the pelvis are typical symptoms of cystocele. The presence of a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough is a classic finding on physical examination. Other conditions such as vaginal rhabdomyosarcoma, rectocele, and uterine leiomyomata are less likely to cause these symptoms and findings.",
-       "words": 99,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 3984
-      },
-      "3": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms of urinary hesitancy and pelvic fullness, combined with the observation of a protrusion from the anterior vaginal wall during coughing, are characteristic of a cystocele. A cystocele occurs when the bladder herniates into the vaginal vault due to weakened pelvic floor support, often exacerbated by increased intra-abdominal pressure. Rectocele would present with a posterior vaginal wall protrusion and defecatory dysfunction, while uterine leiomyomata typically cause uterine enlargement or abnormal bleeding. Vaginal rhabdomyosarcoma is an uncommon malignancy and is unlikely given the clinical presentation. The diagnosis is supported by the patient's age and the physical examination findings.",
-       "words": 99,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 3982
-      },
-      "4": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms and physical examination findings are consistent with a cystocele, which is a protrusion of the bladder into the anterior vaginal wall. Cystocele is the most common type of pelvic organ prolapse and is more common in postmenopausal women. The patient's age and symptoms of difficulty starting urination and pelvic fullness are consistent with this diagnosis. The physical examination finding of a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough is also consistent with a cystocele. The other options are less likely given the patient's age and symptoms.",
-       "words": 102,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 3802
-      },
-      "5": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms of difficulty starting urination and pelvic fullness, combined with the observation of a pink structure protruding from the anterior vaginal wall upon coughing, are highly suggestive of a cystocele. A cystocele occurs when the bladder herniates into the anterior vaginal wall, often due to pelvic floor weakness. In contrast, a rectocele would involve the posterior vaginal wall, and uterine leiomyomata would typically present as a midline mass. Vaginal rhabdomyosarcoma is a rare malignancy and less likely given the clinical presentation. The diagnosis is supported by the physical examination findings and the patient's symptoms, although further imaging or urodynamic testing could provide more definitive confirmation.",
-       "words": 107,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 4191
-      }
-     },
-     "testing": {
-      "gate": {
-       "trigger": "always",
-       "top_named_prob": 0.9702300992578635,
-       "threshold": null,
-       "overridden": false
-      },
-      "items": [
-       {
-        "rank": 1,
-        "test": "Urinalysis",
-        "why": "Evaluated; below the reporting threshold (lab; model-suggested).",
-        "possible_results": [
-         {
-          "result": "Normal",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "Infection",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "Hematuria",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "Other",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "indeterminate or other",
-          "prob": null,
-          "shift": null
-         }
-        ],
-        "results_sum_ok": null,
-        "expected_impact": {
-         "p_top_changes": null,
-         "uncertainty_reduction": null,
-         "uncertainty_unit": null,
-         "uncertainty_raw": null
-        },
-        "value": {
-         "band": "low",
-         "source": "thresholds",
-         "basis": []
-        },
-        "numbers_withheld": true,
-        "withheld_reason": "forecasts_not_validated",
-        "cost_note": "Cost tier 1 of 4 · result in about 30 min"
-       }
-      ],
-      "dropped": 0,
-      "source": "engine",
-      "reason": null,
-      "error_class": null,
-      "model_calls": 8,
-      "state": "ok",
-      "meta": {
-       "engine": "engine",
-       "voi_version": "voi-2026-12-09.1",
-       "engine_status": "no_informative_test",
-       "engine_kind": "multiclass",
-       "trigger_mode": "always",
-       "posterior_mode": "anchor_D",
-       "forecasts_validated": false,
-       "reassurance_validated": false,
-       "numbers_shown": false,
-       "candidates_evaluated": 1,
-       "recommended": 0,
-       "excluded": 0,
-       "calls": {
-        "anchor": 1,
-        "forecast": 1,
-        "counterfactual": 5,
-        "other": 0,
-        "generation": 1,
-        "scoring": 7,
-        "total": 8
-       },
-       "budget": {
-        "max_model_calls": 40,
-        "max_scoring_calls": 39,
-        "n_screen": 12,
-        "k_keep": 6,
-        "engine_timeout_s": 358.0
-       },
-       "anchor_drift_max_abs": 2.9e-05,
-       "seconds": 10.62
-      },
-      "timing_ms": 10631
-     }
-    },
-    {
-     "config": "open_n8",
-     "mode": "open",
-     "n": 8,
-     "candidates": {
-      "candidates": [
-       "Cystocele",
-       "Uterine prolapse",
-       "Rectocele",
-       "Urethral prolapse",
-       "Vaginal vault prolapse",
-       "Pelvic organ prolapse",
-       "Bladder prolapse",
-       "Urethral diverticulum"
-      ],
-      "generated": 8,
-      "dropped_duplicates": 0,
-      "dropped_reserved": 0,
-      "dropped_off_topic": 0,
-      "prompt_version": "studio-cand-2026-12-09.1",
-      "timing_ms": 1638
-     },
-     "request": {
-      "case": "A 79-year-old woman comes to the physician because of a 1-month history of difficulty starting urination and a vague sensation of fullness in the pelvis. Pelvic speculum examination in the lithotomy position shows a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough.",
-      "question": "Which of the following is the most likely cause of this patient's symptoms?",
-      "mode": "open",
-      "options": [
-       "Cystocele",
-       "Uterine prolapse",
-       "Rectocele",
-       "Urethral prolapse",
-       "Vaginal vault prolapse",
-       "Pelvic organ prolapse",
-       "Bladder prolapse",
-       "Urethral diverticulum"
-      ]
-     },
-     "decide": {
-      "mode": "open",
-      "backend": "live",
-      "options": [
-       {
-        "key": "A",
-        "text": "Cystocele",
-        "prob": 0.3601938155932868,
-        "raw_prob": 0.3601938155932868,
-        "display": "36%",
-        "something_else": false
-       },
-       {
-        "key": "B",
-        "text": "Uterine prolapse",
-        "prob": 0.009418088048132075,
-        "raw_prob": 0.009418088048132075,
-        "display": "0.9%",
-        "something_else": false
-       },
-       {
-        "key": "C",
-        "text": "Rectocele",
-        "prob": 0.009768007339444973,
-        "raw_prob": 0.009768007339444973,
-        "display": "1.0%",
-        "something_else": false
-       },
-       {
-        "key": "D",
-        "text": "Urethral prolapse",
-        "prob": 0.5218382410834724,
-        "raw_prob": 0.5218382410834724,
-        "display": "52%",
-        "something_else": false
-       },
-       {
-        "key": "E",
-        "text": "Vaginal vault prolapse",
-        "prob": 0.004011931909465903,
-        "raw_prob": 0.004011931909465903,
-        "display": "0.4%",
-        "something_else": false
-       },
-       {
-        "key": "F",
-        "text": "Pelvic organ prolapse",
-        "prob": 0.015983756513908102,
-        "raw_prob": 0.015983756513908102,
-        "display": "1.6%",
-        "something_else": false
-       },
-       {
-        "key": "G",
-        "text": "Bladder prolapse",
-        "prob": 0.04811423442395134,
-        "raw_prob": 0.04811423442395134,
-        "display": "4.8%",
-        "something_else": false
-       },
-       {
-        "key": "H",
-        "text": "Urethral diverticulum",
-        "prob": 0.02214573489207602,
-        "raw_prob": 0.02214573489207602,
-        "display": "2.2%",
-        "something_else": false
-       },
-       {
-        "key": "I",
-        "text": "Something else",
-        "prob": 0.008526190196262464,
-        "raw_prob": 0.008526190196262464,
-        "display": "0.9%",
-        "something_else": true
-       }
-      ],
-      "top_key": "D",
-      "top_named_key": "D",
-      "binary": false,
-      "mass": 0.967328446731073,
-      "uncertainty": {
-       "top_named_prob": 0.5218382410834724,
-       "runner_up_key": "A",
-       "margin": 0.16164442549018565,
-       "norm_entropy": 0.5259318602793642,
-       "something_else_leads": false
-      },
-      "confidence": {
-       "value": 0.46206802121890644,
-       "display": "46.2%",
-       "method": "chance_top",
-       "k": 9,
-       "p_max": 0.5218382410834724
-      },
-      "calibration": {
-       "method": "identity",
-       "applied": false
-      },
-      "protocol": {
-       "readout": "answer_probability",
-       "thinking": false,
-       "prompt_variant": "eval",
-       "option_orders": 8
-      },
-      "timing_ms": 438
-     },
-     "rationale": {
-      "0": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "Urethral prolapse is the most likely diagnosis because the patient is postmenopausal and presents with a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall upon coughing. Cystocele is a plausible alternative because it also presents with a protrusion of the anterior vaginal wall, but it typically involves the bladder rather than the urethra. Other forms of pelvic organ prolapse, such as uterine or vaginal vault prolapse, are less likely given the location of the protrusion. Urethral diverticulum is also less likely because it typically presents with urinary symptoms rather than a visible protrusion. Further evaluation would be necessary to confirm the diagnosis.",
-       "words": 107,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 3945
-      },
-      "1": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms and physical examination findings are most consistent with urethral prolapse. The pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient coughs is a characteristic finding of urethral prolapse. Cystocele is also a plausible diagnosis, as it can present with similar symptoms and findings. However, the specific location of the prolapsed tissue at the vaginal introitus and its protrusion with coughing make urethral prolapse more likely. Further evaluation, such as a cystoscopy or imaging studies, would be necessary to confirm the diagnosis and rule out other causes of pelvic organ prolapse.",
-       "words": 100,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 3878
-      },
-      "2": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms of difficulty starting urination and pelvic fullness, combined with the observation of a pink structure protruding from the anterior vaginal wall upon coughing, are most consistent with urethral prolapse. This condition is more common in postmenopausal women and often presents with these specific urinary and physical findings. Cystocele is a plausible alternative as it also involves anterior vaginal wall protrusion and can cause similar urinary symptoms, though it typically presents as a larger bulge. The absence of a detailed physical examination and imaging makes it difficult to definitively distinguish between these two conditions, but the specific presentation of a pink structure at the vaginal introitus strongly favors urethral prolapse.",
-       "words": 112,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 3973
-      },
-      "3": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms and physical examination findings are most consistent with urethral prolapse. The pink structure at the vaginal introitus that protrudes from the anterior vaginal wall with coughing is a characteristic finding of urethral prolapse. Cystocele is also a plausible cause of the patient's symptoms, as it can present with a bulge in the anterior vaginal wall and urinary symptoms. However, the specific location of the protrusion at the vaginal introitus is more typical of urethral prolapse. The absence of further diagnostic information, such as imaging or cystoscopy, limits the ability to definitively distinguish between these two conditions.",
-       "words": 99,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 3822
-      },
-      "4": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms and physical examination findings are most consistent with urethral prolapse. The protrusion of a pink structure at the vaginal introitus from the anterior vaginal wall upon coughing is a characteristic finding of urethral prolapse, which often presents with urinary symptoms such as difficulty initiating urination and a sensation of pelvic fullness. Cystocele is a plausible alternative diagnosis, as it also involves protrusion from the anterior vaginal wall, but it typically presents with a bulge of the bladder rather than a distinct pink structure at the introitus. Other forms of pelvic organ prolapse are less likely given the specific location and appearance of the protruding structure.",
-       "words": 108,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 3881
-      },
-      "5": {
-       "mode": "separate",
-       "max_tokens": 200,
-       "prompt_version": "studio-rat-2026-12-09.1",
-       "code": null,
-       "text": "The patient's symptoms of difficulty starting urination and pelvic fullness, combined with the observation of a pink structure protruding from the anterior vaginal wall upon coughing, are most consistent with urethral prolapse. This condition is more common in postmenopausal women and often presents with a visible urethral protrusion. Cystocele is a plausible alternative as it also involves anterior vaginal wall protrusion, but the specific description of a pink structure at the introitus is more characteristic of urethral prolapse. Other forms of pelvic organ prolapse are less likely given the localized findings. Further diagnostic evaluation, such as a cystoscopy or imaging, would be necessary to confirm the diagnosis and rule out other causes.",
-       "words": 112,
-       "truncated": false,
-       "off_topic_removed": 0,
-       "numbers": {
-        "include_numbers": false,
-        "policy": "strip_sentence",
-        "flagged": 0,
-        "removed": 0,
-        "spans": []
-       },
-       "state": "ok",
-       "timing_ms": 4117
-      }
-     },
-     "testing": {
-      "gate": {
-       "trigger": "always",
-       "top_named_prob": 0.5218382410834724,
-       "threshold": null,
-       "overridden": false
-      },
-      "items": [
-       {
-        "rank": 1,
-        "test": "Physical examination",
-        "why": "Most likely to change the leading answer (exam; model-suggested).",
-        "possible_results": [
-         {
-          "result": "Urethral prolapse",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "Cystocele",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "Bladder prolapse",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "indeterminate or other",
-          "prob": null,
-          "shift": null
-         }
-        ],
-        "results_sum_ok": null,
-        "expected_impact": {
-         "p_top_changes": null,
-         "uncertainty_reduction": null,
-         "uncertainty_unit": null,
-         "uncertainty_raw": null
-        },
-        "value": {
-         "band": "high",
-         "source": "thresholds",
-         "basis": [
-          "p_top_changes"
-         ]
-        },
-        "numbers_withheld": true,
-        "withheld_reason": "forecasts_not_validated",
-        "cost_note": "Cost tier 1 of 4"
-       },
-       {
-        "rank": 2,
-        "test": "MRI of the pelvis",
-        "why": "Evaluated; below the reporting threshold (exam; model-suggested, uncatalogued).",
-        "possible_results": [
-         {
-          "result": "Normal",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "Abnormal",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "indeterminate or other",
-          "prob": null,
-          "shift": null
-         }
-        ],
-        "results_sum_ok": null,
-        "expected_impact": {
-         "p_top_changes": null,
-         "uncertainty_reduction": null,
-         "uncertainty_unit": null,
-         "uncertainty_raw": null
-        },
-        "value": {
-         "band": "low",
-         "source": "thresholds",
-         "basis": []
-        },
-        "numbers_withheld": true,
-        "withheld_reason": "forecasts_not_validated",
-        "cost_note": "Typical cost tier 1 of 4 for its kind"
-       },
-       {
-        "rank": 3,
-        "test": "Cystoscopy",
-        "why": "Evaluated; below the reporting threshold (exam; model-suggested, uncatalogued). Estimate may be unstable.",
-        "possible_results": [
-         {
-          "result": "Normal",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "Abnormal",
-          "prob": null,
-          "shift": null
-         },
-         {
-          "result": "indeterminate or other",
-          "prob": null,
-          "shift": null
-         }
-        ],
-        "results_sum_ok": null,
-        "expected_impact": {
-         "p_top_changes": null,
-         "uncertainty_reduction": null,
-         "uncertainty_unit": null,
-         "uncertainty_raw": null
-        },
-        "value": {
-         "band": "low",
-         "source": "thresholds",
-         "basis": []
-        },
-        "numbers_withheld": true,
-        "withheld_reason": "forecasts_not_validated",
-        "cost_note": "Typical cost tier 1 of 4 for its kind"
-       }
-      ],
-      "dropped": 0,
-      "source": "engine",
-      "reason": null,
-      "error_class": null,
-      "model_calls": 29,
-      "state": "ok",
-      "meta": {
-       "engine": "engine",
-       "voi_version": "voi-2026-12-09.1",
-       "engine_status": "computed",
-       "engine_kind": "open",
-       "trigger_mode": "always",
-       "posterior_mode": "anchor_D",
-       "forecasts_validated": false,
-       "reassurance_validated": false,
-       "numbers_shown": false,
-       "candidates_evaluated": 6,
-       "recommended": 1,
-       "excluded": 2,
-       "calls": {
-        "anchor": 1,
-        "forecast": 8,
-        "counterfactual": 19,
-        "other": 0,
-        "generation": 1,
-        "scoring": 28,
-        "total": 29
-       },
-       "budget": {
-        "max_model_calls": 40,
-        "max_scoring_calls": 39,
-        "n_screen": 12,
-        "k_keep": 6,
-        "engine_timeout_s": 358.0
-       },
-       "anchor_drift_max_abs": 0.011639,
-       "seconds": 13.48
-      },
-      "timing_ms": 13494
      }
     }
    ]

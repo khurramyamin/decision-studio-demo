@@ -271,6 +271,13 @@ const VOI_REASON = {
 // outputs for exactly these inputs).
 export const SAMPLES = [
   {
+    label: 'Pelvic bulge · older woman',
+    mode: 'given',
+    case: 'A 79-year-old woman comes to the physician because of a 1-month history of difficulty starting urination and a vague sensation of fullness in the pelvis. Pelvic speculum examination in the lithotomy position shows a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough.',
+    question: 'Which of the following is the most likely cause of this patient\'s symptoms?',
+    options: ['Vaginal rhabdomyosarcoma', 'Cystocele', 'Rectocele', 'Uterine leiomyomata', 'None of the above', 'I don\'t know or cannot answer'],
+  },
+  {
     label: 'Flank pain with daily aspirin',
     mode: 'given',
     case: 'A 48-year-old woman with chronic tension headaches comes to the physician because of several episodes of bilateral flank pain and reddish urine within the past month. Current medications include aspirin, which she takes almost daily for headaches. Her temperature is 37.4°C (99.3°F) and her blood pressure is 150/90 mm Hg. Physical examination shows costovertebral tenderness to percussion bilaterally. Laboratory studies show a hemoglobin concentration of 10.2 g/dL and serum creatinine concentration of 2.4 mg/dL. Urine studies show:\nUrine\nProtein\n3+\nRBC > 16/hpf\nWBC 2/hpf\nThere are no casts or dysmorphic RBCs visualized on microscopic analysis of the urine.',
@@ -304,13 +311,6 @@ export const SAMPLES = [
     case: 'A 6-month-old boy presents to a pediatrician for the evaluation of recurrent bacterial infections. He has a history of a variety of bacterial infections since birth. Physical examination reveals light-colored skin with silver-colored hair. The pediatrician suspects an immunodeficiency disorder and decides to order several tests. Study of the boy’s neutrophils reveals that they contain large cytoplasmic vacuoles. Genetic studies show a mutation in the LYST gene.',
     question: 'Which of the following is the most likely diagnosis in this patient?',
     options: ['Acquired immunodeficiency syndrome (AIDS)', 'Common variable immunodeficiency', 'Chediak-Higashi syndrome', 'Leukocyte adhesion deficiency–1', 'None of the above', 'I don\'t know or cannot answer'],
-  },
-  {
-    label: 'Pelvic bulge · older woman',
-    mode: 'given',
-    case: 'A 79-year-old woman comes to the physician because of a 1-month history of difficulty starting urination and a vague sensation of fullness in the pelvis. Pelvic speculum examination in the lithotomy position shows a pink structure at the vaginal introitus that protrudes from the anterior vaginal wall when the patient is asked to cough.',
-    question: 'Which of the following is the most likely cause of this patient\'s symptoms?',
-    options: ['Vaginal rhabdomyosarcoma', 'Cystocele', 'Rectocele', 'Uterine leiomyomata', 'None of the above', 'I don\'t know or cannot answer'],
   },
   {
     label: 'Upper abdominal pain · heavy drinker',
