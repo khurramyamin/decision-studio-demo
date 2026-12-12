@@ -311,6 +311,8 @@ const DEMO_BUILD = true;
  *  panel or the copied result; what remains is said in clinical language. The studio's own page (off) keeps the
  *  technical details. */
 const CLINICIAN_VIEW = DEMO_BUILD;
+// The "Cite evidence" button's label: the clinician view (the demo) says what it does for the reader.
+const EVIDENCE_BUTTON = CLINICIAN_VIEW ? 'Think Deeper (With Cited Evidence)' : 'Cite evidence';
 
 // ===========================================================================
 // Constants
@@ -455,10 +457,10 @@ const VOI_REASON = {
 };
 
 // Sample questions from published medical question sets (offered in every mode; each is labelled by its scenario):
-// eight exam-style multiple-choice cases and two research questions (yes / no / maybe). For this page each question
+// five exam-style multiple-choice cases and one research question (yes / no / maybe). For this page each question
 // was split into a case and a question and stray formatting characters were removed; the option 'None of the above'
-// is written 'None of the listed options' and one misspelled drug name ('Nadalol') is corrected to 'Nadolol' (the
-// model sees that wording too; the credits say so); the text is otherwise unchanged. The static demo credits the
+// is written 'None of the listed options' (the model sees that wording too; the credits say so); the text is
+// otherwise unchanged. The static demo credits the
 // sources in its footer and README. Exported for the tests (every sample's simulated top answer is a named option)
 // and read by the sample recorder (the demo replays the model's recorded outputs for exactly these inputs).
 export const SAMPLES = [
@@ -475,20 +477,6 @@ export const SAMPLES = [
     case: 'A 48-year-old woman with chronic tension headaches comes to the physician because of several episodes of bilateral flank pain and reddish urine within the past month. Current medications include aspirin, which she takes almost daily for headaches. Her temperature is 37.4°C (99.3°F) and her blood pressure is 150/90 mm Hg. Physical examination shows costovertebral tenderness to percussion bilaterally. Laboratory studies show a hemoglobin concentration of 10.2 g/dL and serum creatinine concentration of 2.4 mg/dL. Urine studies show:\nUrine\nProtein\n3+\nRBC > 16/hpf\nWBC 2/hpf\nThere are no casts or dysmorphic RBCs visualized on microscopic analysis of the urine.',
     question: 'Which of the following is the most likely underlying cause of this patient\'s hematuria?',
     options: ['Tubular lumen obstruction by protein casts', 'Necrotizing inflammation of the renal glomeruli', 'Bacterial infection of the renal parenchyma', 'Vasoconstriction of the medullary vessels', 'None of the listed options', 'I don\'t know or cannot answer'],
-  },
-  {
-    label: 'Down syndrome · weakness and unsteadiness',
-    mode: 'given',
-    case: 'A 40-year-old woman with Down syndrome comes to the physician for the evaluation of fatigue, progressive clumsiness when using her hands, and difficulty walking for 3 months. During this period, the patient has had several episodes of dizziness as well as double vision. She also reports that she has lost control of her bladder on several occasions lately. She has not had any trauma or weight changes. She lives with her sister and works as a cashier in a local retail store. She takes no medications. Her vital signs are within normal limits. On mental status examination, she is oriented to person and place only. There is moderate weakness of the upper and lower extremities. Sensory examination shows no abnormalities. Deep tendon reflexes are 3+ bilaterally. Babinski\'s sign is present bilaterally.',
-    question: 'Which of the following would most likely improve this patient\'s symptoms?',
-    options: ['Administration of botulism antitoxin', 'Surgical fusion of C1/C2', 'Administration of methylprednisolone', 'Administration of pyridostigmine', 'None of the listed options', 'I don\'t know or cannot answer'],
-  },
-  {
-    label: 'Variceal bleed · after treatment',
-    mode: 'given',
-    case: 'A 57-year-old female with a past medical history of alcoholism presents to the emergency room vomiting bright red blood. She is accompanied by her partner, who reports that she had been complaining of black and tarry stools for the past several days. Vital signs are temperature 37 degrees celsius, heart rate 141 beats per minute, blood pressure 90/60, respiratory rate 20, and oxygen saturation 99% on room air. On physical examination, she has splenomegaly and a positive fluid wave. The remainder of her examination is within normal limits. The patient is stabilized with intravenous fluids, and her blood pressure improves. Subsequent emergent upper endoscopy reveals bleeding from the submucosal veins in the lower 1/3 of the esophagus, but no gastric bleed. In the endoscopy suite she also receives IV octreotide.',
-    question: 'After intervention and resolution of her acute bleed, which of the following pharmacologic agents is indicated?',
-    options: ['Phentolamine', 'Prazosin', 'Nifedipine', 'Nadolol', 'None of the listed options', 'I don\'t know or cannot answer'],
   },
   {
     label: 'Pale toddler after bloody diarrhoea',
@@ -510,20 +498,6 @@ export const SAMPLES = [
     case: 'A 40-year old man presents to the clinic with vague upper abdominal pain that has been worsening for the last several days. He says that he often gets similar pain but less severe and that it worsens with meals. The pain sometimes radiates to his back. He recently lost 15 kg (33.6 lb) of weight secondary to his lack of appetite since his last visit 2 months ago. He admits to drinking alcohol almost every night since the age of 17. His temperature is 37.0° C (98.6°F), respirations are 15/min, pulse is 67/min, and blood pressure is 122/98 mm Hg. Physical examination reveals moderate epigastric tenderness. An abdominal CT scan reveals calcifications as shown by the white arrows.',
     question: 'Which of the following organs is affected in this patient?',
     options: ['Pancreas', 'Jejunum', 'Duodenum', 'Gall bladder', 'None of the listed options', 'I don\'t know or cannot answer'],
-  },
-  {
-    label: 'Chest pain on exertion · walks with crutches',
-    mode: 'given',
-    case: 'A 58-year-old woman comes to the physician because of intermittent painful retrosternal dullness for 4 weeks. The pain is recurrent and occurs when she exerts herself or when she is outside during cold weather. She also experiences shortness of breath and palpitations during these episodes. The symptoms resolve spontaneously when she stops or sits down for a while. Over the past few days, the episodes have increased in frequency. She has hypertension, type 2 diabetes mellitus, and osteoarthritis. Her left leg was amputated below the knee after a motorcycle accident 25 years ago. She is currently waiting for a new prosthesis and walks with crutches. Current medications include captopril, glyburide, and ibuprofen. She does not smoke or drink alcohol. Her pulse is 88/min, respirations are 20/min, and blood pressure is 144/90 mm Hg. Cardiac examination shows no abnormalities. An x-ray of the chest shows no abnormalities. An ECG shows a normal sinus rhythm without any signs of ischemia. Serum cardiac markers are within the reference range.',
-    question: 'Which of the following is the most appropriate next step in diagnosis?',
-    options: ['Myocardial perfusion scan under pharmacological stress', 'Upper endoscopy', 'Coronary angiography', 'Echocardiography at rest', 'None of the listed options', 'I don\'t know or cannot answer'],
-  },
-  {
-    label: 'Eye melanoma radiotherapy · research question',
-    mode: 'given',
-    case: 'PURPOSE: To show the results of treating posterior uveal melanomas with 106Ru plaque beta-ray radiotherapy and to review and discuss the literature concerning the optimal apical dose prescription (100 vs. 160 Gy).\n\nMETHODS AND MATERIALS: Forty-eight patients with uveal melanomas (median height 3.85 mm + 1 mm sclera) were treated with ruthenium plaques. The median apical dose was 120 Gy, the median scleral dose 546 Gy.\n\nRESULTS: After 5.8 years of follow-up, the overall 5-year survival rate was 90%, the disease specific 5-year survival rate was 92% (3 patients alive with metastasis). Six percent received a second ruthenium application, 10% of the eyes had to be enucleated. Local control was achieved in 90% of the patients with conservative therapy alone. Central or paracentral tumors showed 50% of the pretherapeutic vision after 4 years, and 80% of the vision was preserved in those with peripheral tumors. The main side effects were mostly an uncomplicated retinopathy (30%); macular degeneration or scarring led to poor central vision in 30% of cases.',
-    question: 'Does escalation of the apical dose change treatment outcome in beta-radiation of posterior choroidal melanomas with 106Ru plaques?',
-    options: ['yes', 'no', 'maybe'],
   },
   {
     label: 'Breast reconstruction and chemotherapy · research question',
@@ -1972,7 +1946,10 @@ async function startRationale(run, { retry = false } = {}) {
   try {
     const data = await runFetch(run, API.rationale, { ...run.decideReq, run_token: run.decide.run_token, attempt: run.ratAttempt });
     run.rationale = { state: data.state || 'error', data };
-    announce(data.state === 'ok' ? 'Rationale ready.' : data.state === 'off' ? 'Rationale is turned off.' : 'Rationale not available.');
+    // the clinician view says nothing when there is no rationale to show (its section is hidden)
+    if (!(CLINICIAN_VIEW && data.state === 'withheld')) {
+      announce(data.state === 'ok' ? 'Rationale ready.' : data.state === 'off' ? 'Rationale is turned off.' : 'Rationale not available.');
+    }
   } catch (e) {
     if (!isCurrent(run) || (e && e.name === 'StaleRun')) return;
     if (e && e.name === 'AbortError') run.rationale = { state: 'stopped' };
@@ -2831,16 +2808,21 @@ function renderRationale() {
   const body = E.ratBody;
   body.replaceChildren();
   if (E.ratLabel) E.ratLabel.textContent = rationaleLabel(!!run && isMockRun(run));
-  E.ratSection.hidden = !run || run.probs.state === 'error';
+  // the clinician view (the demo) shows no Rationale section at all when there is no rationale to show (every
+  // sentence stated a probability, or rationales are turned off): no message about how the text was processed
+  const noRationale = CLINICIAN_VIEW && !!run && run.probs.state === 'ok'
+    && (run.rationale.state === 'withheld' || run.rationale.state === 'off');
+  E.ratSection.hidden = !run || run.probs.state === 'error' || noRationale;
   E.evBtn = null;
-  if (!run) { E.ratMeta.textContent = ''; return; }
+  if (!run || noRationale) { E.ratMeta.textContent = ''; body.setAttribute('aria-busy', 'false'); return; }
   let r = run.rationale;
   if (run.probs.state === 'loading') r = { state: 'loading' };
   if (run.probs.state === 'stopped') r = { state: 'stopped' };
   body.setAttribute('aria-busy', r.state === 'loading' ? 'true' : 'false');
   E.ratMeta.textContent = rationaleMeta(r);
   // Each "Try again" samples with a new seed (attempt n); after MAX_RATIONALE_ATTEMPT retries it is no longer offered.
-  const canRetry = run.ratAttempt < MAX_RATIONALE_ATTEMPT;
+  // The clinician view (the demo) offers no "Try again": one rationale per result.
+  const canRetry = !CLINICIAN_VIEW && run.ratAttempt < MAX_RATIONALE_ATTEMPT;
   const retry = () => (canRetry ? button('Try again', 'btn btn--outline btn--sm', () => startRationale(run, { retry: true })) : null);
 
   switch (r.state) {
@@ -2856,15 +2838,12 @@ function renderRationale() {
       if (actions.length) body.append(h('div', { class: 'state-actions state-actions--flush rat-actions' }, ...actions));
       return;
     }
-    case 'withheld':
-      body.append(stateLine('info', CLINICIAN_VIEW
-        ? 'The rationale stated numeric probabilities throughout, so it is not shown. The probabilities above are unaffected.'
-        : 'The rationale stated numeric probabilities throughout and was withheld (rationale.include_numbers: false). The probabilities above are unaffected.'),
+    case 'withheld':                                  // (the clinician view hides the section instead, above)
+      body.append(stateLine('info', 'The rationale stated numeric probabilities throughout and was withheld (rationale.include_numbers: false). The probabilities above are unaffected.'),
         h('div', { class: 'state-actions' }, retry()));
       return;
     case 'off':
-      body.append(stateLine('info', CLINICIAN_VIEW ? 'No rationale is shown for this result.'
-        : 'Rationale is turned off in the configuration (rationale.mode: off).'));
+      body.append(stateLine('info', 'Rationale is turned off in the configuration (rationale.mode: off).'));
       return;
     case 'unparsable':
       body.append(stateLine('alert-triangle', 'The model did not return a rationale in the expected format.', true),
@@ -2927,7 +2906,7 @@ function rationaleParagraphs(text, spans) {
 function rationaleOk(d) {
   const text = String(d.text || '');
   const nums = d.numbers || {};
-  const spans = nums.policy === 'flag' ? nums.spans : [];
+  const spans = nums.policy === 'flag' && !CLINICIAN_VIEW ? nums.spans : [];
   const wrap = h('div', { class: 'enter' });
   const box = h('div', { class: 'rationale-text' });
   const paras = rationaleParagraphs(text, spans);
@@ -2937,22 +2916,24 @@ function rationaleOk(d) {
   wrap.append(box);
 
   const notes = h('div', { class: 'rat-notes' });
+  // the clinician view (the demo) never shows how the text was processed (sentences removed, number flags, length
+  // cuts): those notes are for the live studio only
   const removed = Number(nums.removed) || 0;
-  if (removed > 0) {
+  if (!CLINICIAN_VIEW && removed > 0) {
     notes.append(h('p', { class: 'note' }, removed === 1
       ? '1 sentence that stated a numeric probability was removed; the probabilities are shown above.'
       : `${removed} sentences that stated numeric probabilities were removed; the probabilities are shown above.`));
   }
-  if (nums.policy === 'flag' && Array.isArray(nums.spans) && nums.spans.length) {
+  if (!CLINICIAN_VIEW && nums.policy === 'flag' && Array.isArray(nums.spans) && nums.spans.length) {
     notes.append(h('p', { class: 'note warn-text' }, 'Contains a numeric probability.'));
   }
   const offTopic = Number(d.off_topic_removed) || 0;
-  if (offTopic > 0) {
+  if (!CLINICIAN_VIEW && offTopic > 0) {
     notes.append(h('p', { class: 'note' }, offTopic === 1
       ? '1 off-topic sentence was removed.'
       : `${offTopic} off-topic sentences were removed.`));
   }
-  if (d.truncated) notes.append(h('p', { class: 'note' }, CLINICIAN_VIEW ? 'Shortened to fit the length limit.' : `Cut at the ${d.max_tokens || S.cfg.rationale.max_tokens || 200}-token limit.`));
+  if (!CLINICIAN_VIEW && d.truncated) notes.append(h('p', { class: 'note' }, `Cut at the ${d.max_tokens || S.cfg.rationale.max_tokens || 200}-token limit.`));
   if (d.mode === 'same_prompt' && !CLINICIAN_VIEW) {
     notes.append(h('p', { class: 'note' }, 'Same-prompt mode: these probabilities come from a prompt that also asks for this rationale, so they can differ slightly from the evaluated protocol.'));
   }
@@ -2969,7 +2950,7 @@ function evidenceEnabled() {
  *  it stays in place and focusable, marked aria-disabled (a click then does nothing). */
 function evidenceButton(run) {
   if (!evidenceEnabled() || !run || !run.decide) return null;
-  const btn = button('Cite evidence', 'btn btn--outline btn--sm', () => startEvidence(run), {
+  const btn = button(EVIDENCE_BUTTON, 'btn btn--outline btn--sm', () => startEvidence(run), {
     'aria-controls': 'evidence',
     title: 'Search PubMed and have the model revise this rationale, citing the articles it finds',
   });
@@ -3055,6 +3036,8 @@ function renderEvidence() {
 }
 
 function searchedLine(d) {
+  // the clinician view (the demo) does not show the search terms
+  if (CLINICIAN_VIEW) return null;
   const qs = (Array.isArray(d.queries) ? d.queries : []).filter((q) => typeof q === 'string' && q.trim()).map((q) => q.trim());
   if (!qs.length) return null;
   // the mock studio never searches: its line says so; the server's filters (never written by the model) are named
@@ -3179,6 +3162,19 @@ function evidenceOk(d, refs, run) {
   }
   wrap.append(h('p', { class: 'overline ev-refs-h', id: listId }, 'References'), ol);
   const notes = h('div', { class: 'rat-notes' });
+  if (!CLINICIAN_VIEW) evidenceProcessNotes(notes, d);
+  if (d.simulated === true || refs.some((r) => r.simulated === true)) {
+    notes.append(h('p', { class: 'note warn-text' }, CLINICIAN_VIEW ? 'Simulated search: the references are placeholders, not real articles.'
+      : 'Simulated search (mock backend): the references are placeholders, not real articles.'));
+  }
+  if (notes.childElementCount) wrap.append(notes);
+  return wrap;
+}
+
+/** The live studio's notes on how a cited revision was made (partial searches, search terms, article counts,
+ *  citations / sentences removed by the checks, number flags, length cuts). The clinician view (the demo) shows none
+ *  of them: clinicians read the revision and its references, not the processing. */
+function evidenceProcessNotes(notes, d) {
   const sr = d.searched || {};
   if (d.partial === true) notes.append(h('p', { class: 'note warn-text ev-partial' }, partialNote(sr)));
   const q = searchedLine(d);
@@ -3199,8 +3195,8 @@ function evidenceOk(d, refs, run) {
   const unchecked = Number(d.citations_removed_unchecked) || 0;
   if (unchecked > 0) {
     notes.append(h('p', { class: 'note' }, unchecked === 1
-      ? `1 citation was removed because it could not be checked against its abstract${CLINICIAN_VIEW ? '' : ' (support-check limit reached)'}.`
-      : `${unchecked} citations were removed because they could not be checked against their abstracts${CLINICIAN_VIEW ? '' : ' (support-check limit reached)'}.`));
+      ? '1 citation was removed because it could not be checked against its abstract (support-check limit reached).'
+      : `${unchecked} citations were removed because they could not be checked against their abstracts (support-check limit reached).`));
   }
   const dropped = Number(d.sentences_removed_unsupported) || 0;
   if (dropped > 0) {
@@ -3232,13 +3228,7 @@ function evidenceOk(d, refs, run) {
       ? '1 sentence that named a source other than the retrieved articles was removed.'
       : `${uncited} sentences that named sources other than the retrieved articles were removed.`));
   }
-  if (d.truncated) notes.append(h('p', { class: 'note' }, CLINICIAN_VIEW ? 'Shortened to fit the length limit.' : `Cut at the ${d.max_tokens || (S.cfg.evidence && S.cfg.evidence.max_tokens) || 320}-token limit.`));
-  if (d.simulated === true || refs.some((r) => r.simulated === true)) {
-    notes.append(h('p', { class: 'note warn-text' }, CLINICIAN_VIEW ? 'Simulated search: the references are placeholders, not real articles.'
-      : 'Simulated search (mock backend): the references are placeholders, not real articles.'));
-  }
-  if (notes.childElementCount) wrap.append(notes);
-  return wrap;
+  if (d.truncated) notes.append(h('p', { class: 'note' }, `Cut at the ${d.max_tokens || (S.cfg.evidence && S.cfg.evidence.max_tokens) || 320}-token limit.`));
 }
 
 // The major-flaw check in plain clinical words: the model's own judgement, never a verified finding (clinician review)
@@ -3654,7 +3644,7 @@ export function resultText(run, label = modelLabel(run)) {
   const ev = run.evidence;
   if (ev && ev.state === 'ok' && ev.data && ev.data.text) {
     lines.push('', 'Rationale revised with cited evidence (written by the model from the PubMed abstracts it found):', String(ev.data.text));
-    if (ev.data.partial === true) lines.push('(Partial results: some PubMed searches failed.)');
+    if (ev.data.partial === true && !CLINICIAN_VIEW) lines.push('(Partial results: some PubMed searches failed.)');
     for (const ref of evidenceRefs(ev.data.references)) {
       const badge = studyTypeBadge(ref.study_type);
       lines.push(`[${ref.n}] ${badge ? `(${badge.label}) ` : ''}${referenceLine(ref)}${pubmedHref(ref.pmid) ? ` PMID ${ref.pmid}` : ''}`);
